@@ -8,17 +8,16 @@ export default function Home() {
   const [theme, setTheme] = useState("light");
 
   useEffect(() => {
-    const savedTheme = localStorage.getItem("dorma-theme");
-
-    if (savedTheme === "dark" || savedTheme === "light") {
-      setTheme(savedTheme);
+    const saved = localStorage.getItem("dorma-theme");
+    if (saved === "light" || saved === "dark") {
+      setTheme(saved);
     }
   }, []);
 
   const toggleTheme = () => {
-    const newTheme = theme === "light" ? "dark" : "light";
-    setTheme(newTheme);
-    localStorage.setItem("dorma-theme", newTheme);
+    const next = theme === "light" ? "dark" : "light";
+    setTheme(next);
+    localStorage.setItem("dorma-theme", next);
   };
 
   const menu = [
@@ -63,9 +62,11 @@ export default function Home() {
               aria-label="تغییر تم"
               title="تغییر تم"
             >
-              {theme === "light" ? "🌙" : "☀️"}
-              <span>
-                {theme === "light" ? "حالت تاریک" : "حالت روشن"}
+              <span className={`theme-option ${theme === "light" ? "active" : ""}`}>
+                ☀
+              </span>
+              <span className={`theme-option ${theme === "dark" ? "active" : ""}`}>
+                ☾
               </span>
             </button>
 
@@ -104,11 +105,7 @@ export default function Home() {
 
         <div className="panel">
           <span className="eyebrow">YOUR WORKSPACE</span>
-
-          <h3>
-            {menu.find(([id]) => id === active)?.[1]}
-          </h3>
-
+          <h3>{menu.find(([id]) => id === active)?.[1]}</h3>
           <p>
             {active === "dashboard"
               ? "به فضای اختصاصی خودت خوش اومدی."
