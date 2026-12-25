@@ -519,7 +519,7 @@ export default function Home() {
                       className="premium-input"
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
-                      placeholder="مثلاً درسا احسانی"
+                      placeholder="مثلاً درما فرهمند"
                       autoFocus
                     />
                     <div className="wizard-hint">✧ اطلاعاتت فقط برای حساب خودت استفاده می‌شه.</div>
