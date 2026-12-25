@@ -512,7 +512,7 @@ export default function Home() {
                 {step === 0 && (
                   <div className="wizard-section">
                     <div className="wizard-icon">✦</div>
-                    <h3>دوست داریم با چه اسمی صدات کنیم؟</h3>
+                    <h3>دوست داری با چه اسمی صدات کنیم؟</h3>
                     <p>نامت رو وارد کن تا فضای DORMA شخصی‌تر بشه.</p>
                     <label className="field-label">نام و نام خانوادگی</label>
                     <input
