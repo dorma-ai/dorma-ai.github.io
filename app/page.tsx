@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState } from "react";
@@ -57,11 +58,13 @@ export default function Home() {
             <strong>۶ ساعت</strong>
             <small>برای پیشرفت مداوم</small>
           </article>
+
           <article>
             <span>درس‌های امروز</span>
             <strong>۰</strong>
             <small>آماده شروعی؟</small>
           </article>
+
           <article>
             <span>وضعیت پیشرفت</span>
             <strong>شروع نشده</strong>
@@ -85,7 +88,9 @@ export default function Home() {
           </p>
         </div>
 
-        <footer>DORMA © 2026 — مسیر تو، برنامه تو.</footer>
+        <footer>
+          DORMA © 2026 — با عشق ساخته شد، برای آینده‌ای روشن. ✦
+        </footer>
       </section>
     </main>
   );
