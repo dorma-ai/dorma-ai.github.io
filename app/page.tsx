@@ -1,10 +1,25 @@
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 export default function Home() {
   const [active, setActive] = useState("dashboard");
+  const [theme, setTheme] = useState("light");
+
+  useEffect(() => {
+    const savedTheme = localStorage.getItem("dorma-theme");
+
+    if (savedTheme === "dark" || savedTheme === "light") {
+      setTheme(savedTheme);
+    }
+  }, []);
+
+  const toggleTheme = () => {
+    const newTheme = theme === "light" ? "dark" : "light";
+    setTheme(newTheme);
+    localStorage.setItem("dorma-theme", newTheme);
+  };
 
   const menu = [
     ["dashboard", "داشبورد"],
@@ -14,7 +29,7 @@ export default function Home() {
   ];
 
   return (
-    <main className="dorma">
+    <main className="dorma" data-theme={theme}>
       <aside className="sidebar">
         <h1>DORMA<span>.</span></h1>
         <p className="tagline">YOUR PERSONAL STUDY SPACE</p>
@@ -40,7 +55,22 @@ export default function Home() {
       <section className="content">
         <header>
           <span>فضای اختصاصی دانش‌آموز</span>
-          <div className="avatar">D</div>
+
+          <div className="header-actions">
+            <button
+              className="theme-toggle"
+              onClick={toggleTheme}
+              aria-label="تغییر تم"
+              title="تغییر تم"
+            >
+              {theme === "light" ? "🌙" : "☀️"}
+              <span>
+                {theme === "light" ? "حالت تاریک" : "حالت روشن"}
+              </span>
+            </button>
+
+            <div className="avatar">D</div>
+          </div>
         </header>
 
         <div className="welcome">
@@ -74,9 +104,11 @@ export default function Home() {
 
         <div className="panel">
           <span className="eyebrow">YOUR WORKSPACE</span>
+
           <h3>
             {menu.find(([id]) => id === active)?.[1]}
           </h3>
+
           <p>
             {active === "dashboard"
               ? "به فضای اختصاصی خودت خوش اومدی."
@@ -88,7 +120,9 @@ export default function Home() {
           </p>
         </div>
 
-        <footer>DORMA ✦ ساخته‌شده با عشق، برای رویاهای بزرگ</footer>
+        <footer>
+          DORMA ✦ ساخته‌شده با عشق، برای رویاهای بزرگ
+        </footer>
       </section>
     </main>
   );
