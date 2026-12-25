@@ -88,9 +88,7 @@ export default function Home() {
           </p>
         </div>
 
-        <footer>
-          DORMA © 2026 — با عشق ساخته شد، برای آینده‌ای روشن. ✦
-        </footer>
+        <footer>DORMA ✦ ساخته‌شده با عشق، برای رویاهای بزرگ</footer>
       </section>
     </main>
   );
