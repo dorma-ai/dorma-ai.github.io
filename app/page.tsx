@@ -34,6 +34,13 @@ const subjectsByField: Record<string, string[]> = {
   فنی: ["ریاضی", "فیزیک", "دانش فنی", "فارسی", "عربی"],
 };
 
+const steps = [
+  { title: "اطلاعات شخصی", subtitle: "اول با هم آشنا بشیم", icon: "✦" },
+  { title: "مسیر تحصیلی", subtitle: "مسیر آموزشی خودت رو انتخاب کن", icon: "◇" },
+  { title: "درس‌های تو", subtitle: "درس‌هایی که می‌خوای دنبال کنی", icon: "✧" },
+  { title: "هدف و زمان", subtitle: "برنامه رو با سبک زندگی‌ات هماهنگ کنیم", icon: "♡" },
+];
+
 export default function Home() {
   const [active, setActive] = useState("dashboard");
   const [theme, setTheme] = useState("light");
@@ -50,6 +57,7 @@ export default function Home() {
   const [authError, setAuthError] = useState("");
   const [authBusy, setAuthBusy] = useState(false);
 
+  const [step, setStep] = useState(0);
   const [fullName, setFullName] = useState("");
   const [field, setField] = useState("تجربی");
   const [grade, setGrade] = useState("دوازدهم");
@@ -81,11 +89,7 @@ export default function Home() {
 
     supabase.auth.getSession().then(({ data, error }) => {
       if (!activeEffect) return;
-
-      if (error) {
-        setAuthError(error.message);
-      }
-
+      if (error) setAuthError(error.message);
       setUser(data.session?.user ?? null);
       setLoading(false);
     });
@@ -114,6 +118,7 @@ export default function Home() {
 
     let activeEffect = true;
     setProfileLoading(true);
+    setProfileError("");
 
     const loadProfile = async () => {
       const { data, error } = await supabase
@@ -125,22 +130,21 @@ export default function Home() {
       if (!activeEffect) return;
 
       if (error) {
-        setProfileError("دریافت اطلاعات حساب با خطا مواجه شد: " + error.message);
+        setProfileError("دریافت اطلاعات با خطا مواجه شد: " + error.message);
       } else if (data) {
-        const savedProfile = data as Profile;
-        setProfile(savedProfile);
-        setFullName(savedProfile.full_name ?? "");
-        setField(savedProfile.field ?? "تجربی");
-        setGrade(savedProfile.grade ?? "دوازدهم");
-        setStudyStage(savedProfile.study_stage ?? "کنکور");
-        setSelectedSubjects(savedProfile.selected_subjects ?? []);
-        setDailyHours(String(savedProfile.daily_study_hours ?? 0));
-        setDailyMinutes(String(savedProfile.daily_study_minutes ?? 0));
-        setDailyGoal(savedProfile.daily_goal ?? "");
-        setAvailableTimes(savedProfile.available_times ?? []);
-
+        const saved = data as Profile;
+        setProfile(saved);
+        setFullName(saved.full_name ?? "");
+        setField(saved.field ?? "تجربی");
+        setGrade(saved.grade ?? "دوازدهم");
+        setStudyStage(saved.study_stage ?? "کنکور");
+        setSelectedSubjects(saved.selected_subjects ?? []);
+        setDailyHours(String(saved.daily_study_hours ?? 0));
+        setDailyMinutes(String(saved.daily_study_minutes ?? 0));
+        setDailyGoal(saved.daily_goal ?? "");
+        setAvailableTimes(saved.available_times ?? []);
         setTasks(
-          (savedProfile.selected_subjects ?? []).map((subject, index) => ({
+          (saved.selected_subjects ?? []).map((subject, index) => ({
             id: index + 1,
             subject,
             detail: "مطالعه و تمرین",
@@ -148,6 +152,9 @@ export default function Home() {
             done: false,
           }))
         );
+      } else {
+        setProfile(null);
+        setStep(0);
       }
 
       setProfileLoading(false);
@@ -182,56 +189,30 @@ export default function Home() {
     );
   };
 
-  const handleAuth = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    setAuthError("");
-    setAuthMessage("");
-    setAuthBusy(true);
+  const nextStep = () => {
+    setProfileError("");
 
-    try {
-      if (authMode === "signup") {
-        const { data, error } = await supabase.auth.signUp({
-          email: email.trim(),
-          password,
-          options: {
-            emailRedirectTo: window.location.origin + "/",
-          },
-        });
+    if (step === 0 && !fullName.trim()) {
+      setProfileError("لطفاً نامت رو وارد کن.");
+      return;
+    }
 
-        if (error) throw error;
+    if (step === 2 && selectedSubjects.length === 0) {
+      setProfileError("حداقل یک درس انتخاب کن.");
+      return;
+    }
 
-        if (data.session) {
-          setAuthMessage("حساب ساخته شد. حالا اطلاعات تحصیلی‌ات رو تکمیل کن.");
-        } else {
-          setAuthMessage(
-            "ثبت‌نام انجام شد! ایمیلت رو بررسی کن و لینک تأیید حساب رو بزن؛ بعد وارد DORMA شو."
-          );
-        }
-      } else {
-        const { error } = await supabase.auth.signInWithPassword({
-          email: email.trim(),
-          password,
-        });
-
-        if (error) throw error;
-        setAuthMessage("با موفقیت وارد شدی.");
-      }
-    } catch (error) {
-      setAuthError(
-        error instanceof Error ? error.message : "خطایی رخ داد. دوباره تلاش کن."
-      );
-    } finally {
-      setAuthBusy(false);
+    if (step < 3) {
+      setStep((old) => old + 1);
     }
   };
 
-  const saveProfile = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-
+  const saveProfile = async () => {
     if (!user) return;
 
     if (selectedSubjects.length === 0) {
       setProfileError("حداقل یک درس انتخاب کن.");
+      setStep(2);
       return;
     }
 
@@ -275,6 +256,49 @@ export default function Home() {
     setSavingProfile(false);
   };
 
+  const handleAuth = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setAuthError("");
+    setAuthMessage("");
+    setAuthBusy(true);
+
+    try {
+      if (authMode === "signup") {
+        const { data, error } = await supabase.auth.signUp({
+          email: email.trim(),
+          password,
+          options: {
+            emailRedirectTo: window.location.origin + "/",
+          },
+        });
+
+        if (error) throw error;
+
+        if (data.session) {
+          setAuthMessage("حسابت ساخته شد. حالا اطلاعات تحصیلی‌ات رو تکمیل کن.");
+        } else {
+          setAuthMessage(
+            "ثبت‌نام انجام شد! ایمیلت رو بررسی کن و لینک تأیید حساب رو بزن؛ بعد وارد DORMA شو."
+          );
+        }
+      } else {
+        const { error } = await supabase.auth.signInWithPassword({
+          email: email.trim(),
+          password,
+        });
+
+        if (error) throw error;
+        setAuthMessage("با موفقیت وارد شدی.");
+      }
+    } catch (error) {
+      setAuthError(
+        error instanceof Error ? error.message : "خطایی رخ داد. دوباره تلاش کن."
+      );
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
   const signOut = async () => {
     await supabase.auth.signOut();
     setProfile(null);
@@ -282,26 +306,6 @@ export default function Home() {
     setActive("dashboard");
     setEmail("");
     setPassword("");
-  };
-
-  const completed = tasks.filter((task) => task.done).length;
-  const progress = tasks.length
-    ? Math.round((completed / tasks.length) * 100)
-    : 0;
-
-  const menu = [
-    ["dashboard", "داشبورد"],
-    ["planner", "برنامه‌ریزی درسی"],
-    ["counselor", "مشاور هوشمند"],
-    ["progress", "گزارش پیشرفت"],
-  ];
-
-  const toggleTask = (id: number) => {
-    setTasks((old) =>
-      old.map((task) =>
-        task.id === id ? { ...task, done: !task.done } : task
-      )
-    );
   };
 
   const addTask = () => {
@@ -322,6 +326,14 @@ export default function Home() {
     setNewDetail("");
   };
 
+  const toggleTask = (id: number) => {
+    setTasks((old) =>
+      old.map((task) =>
+        task.id === id ? { ...task, done: !task.done } : task
+      )
+    );
+  };
+
   const addStudyTime = () => {
     setStudyMinutes((old) => {
       const total = old + 30;
@@ -330,12 +342,22 @@ export default function Home() {
     });
   };
 
+  const completed = tasks.filter((task) => task.done).length;
+  const progress = tasks.length
+    ? Math.round((completed / tasks.length) * 100)
+    : 0;
+
+  const menu = [
+    ["dashboard", "داشبورد"],
+    ["planner", "برنامه‌ریزی درسی"],
+    ["counselor", "مشاور هوشمند"],
+    ["progress", "گزارش پیشرفت"],
+  ];
+
   if (loading) {
     return (
-      <main className="dorma" data-theme={theme}>
-        <div className="panel" style={{ maxWidth: 500, margin: "100px auto", textAlign: "center" }}>
-          در حال بررسی حساب کاربری...
-        </div>
+      <main className="dorma" data-theme={theme} dir="rtl">
+        <div className="onboarding-loading">در حال آماده‌سازی فضای DORMA...</div>
       </main>
     );
   }
@@ -343,32 +365,23 @@ export default function Home() {
   if (!user) {
     return (
       <main className="dorma" data-theme={theme} dir="rtl">
-        <section
-          className="content"
-          style={{
-            width: "100%",
-            maxWidth: 520,
-            margin: "auto",
-            minHeight: "100vh",
-            display: "flex",
-            flexDirection: "column",
-            justifyContent: "center",
-            padding: 24,
-          }}
-        >
-          <div className="panel" style={{ padding: 28 }}>
-            <div style={{ textAlign: "center", marginBottom: 28 }}>
-              <h1 style={{ fontSize: 38, margin: 0 }}>
-                DORMA<span>.</span>
-              </h1>
-              <p className="eyebrow">YOUR PERSONAL STUDY SPACE</p>
-              <h2>{authMode === "signup" ? "به دورما خوش اومدی" : "خوش برگشتی!"}</h2>
-              <p>برای ورود به فضای اختصاصی تحصیلی خودت اقدام کن.</p>
+        <section className="auth-screen">
+          <div className="auth-card">
+            <div className="auth-brand">
+              <div className="auth-logo">D.</div>
+              <span>YOUR PERSONAL STUDY SPACE</span>
             </div>
 
-            <div className="quick-actions" style={{ marginBottom: 22 }}>
+            <div className="auth-heading">
+              <span className="eyebrow">WELCOME TO DORMA</span>
+              <h2>{authMode === "signup" ? "شروع یک مسیر تازه" : "دوباره به دورما خوش اومدی"}</h2>
+              <p>فضای اختصاصی درس خوندنت منتظرته.</p>
+            </div>
+
+            <div className="auth-tabs">
               <button
                 type="button"
+                className={authMode === "signup" ? "active" : ""}
                 onClick={() => {
                   setAuthMode("signup");
                   setAuthError("");
@@ -379,6 +392,7 @@ export default function Home() {
               </button>
               <button
                 type="button"
+                className={authMode === "login" ? "active" : ""}
                 onClick={() => {
                   setAuthMode("login");
                   setAuthError("");
@@ -389,8 +403,8 @@ export default function Home() {
               </button>
             </div>
 
-            <form onSubmit={handleAuth} className="task-form">
-              <label>ایمیل</label>
+            <form onSubmit={handleAuth} className="auth-form">
+              <label>آدرس ایمیل</label>
               <input
                 type="email"
                 value={email}
@@ -405,31 +419,21 @@ export default function Home() {
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="رمز عبور"
+                placeholder="حداقل ۶ کاراکتر"
                 required
                 minLength={6}
                 autoComplete={authMode === "signup" ? "new-password" : "current-password"}
               />
 
-              <button type="submit" disabled={authBusy}>
-                {authBusy
-                  ? "لطفاً صبر کن..."
-                  : authMode === "signup"
-                    ? "ساخت حساب کاربری"
-                    : "ورود به حساب"}
+              <button type="submit" disabled={authBusy} className="auth-submit">
+                {authBusy ? "لطفاً صبر کن..." : authMode === "signup" ? "ساخت حساب کاربری" : "ورود به حساب"}
               </button>
             </form>
 
-            {authMessage && (
-              <p style={{ color: "green", marginTop: 18 }}>{authMessage}</p>
-            )}
-            {authError && (
-              <p style={{ color: "#d94865", marginTop: 18 }}>{authError}</p>
-            )}
+            {authMessage && <p className="success-message">{authMessage}</p>}
+            {authError && <p className="error-message">{authError}</p>}
 
-            <p style={{ textAlign: "center", marginTop: 24 }}>
-              DORMA ✦ ساخته‌شده با عشق، برای رویاهای بزرگ
-            </p>
+            <div className="auth-footer">DORMA ✦ ساخته‌شده برای رویاهای بزرگ</div>
           </div>
         </section>
       </main>
@@ -438,10 +442,8 @@ export default function Home() {
 
   if (profileLoading) {
     return (
-      <main className="dorma" data-theme={theme}>
-        <div className="panel" style={{ maxWidth: 500, margin: "100px auto", textAlign: "center" }}>
-          در حال بارگذاری اطلاعات تحصیلی...
-        </div>
+      <main className="dorma" data-theme={theme} dir="rtl">
+        <div className="onboarding-loading">در حال بارگذاری اطلاعات تحصیلی...</div>
       </main>
     );
   }
@@ -449,126 +451,263 @@ export default function Home() {
   if (!profile) {
     return (
       <main className="dorma" data-theme={theme} dir="rtl">
-        <section
-          className="content"
-          style={{
-            width: "100%",
-            maxWidth: 700,
-            margin: "auto",
-            minHeight: "100vh",
-            padding: 24,
-          }}
-        >
-          <div className="panel" style={{ padding: 28 }}>
-            <span className="eyebrow">WELCOME TO DORMA</span>
-            <h2>بیا فضای درس خوندنت رو شخصی‌سازی کنیم ✦</h2>
-            <p>این اطلاعات برای ساخت برنامه متناسب با شرایط تحصیلی تو استفاده می‌شن.</p>
+        <section className="onboarding-screen">
+          <div className="onboarding-top">
+            <div className="onboarding-brand">
+              <span className="onboarding-brand-mark">D.</span>
+              <span>DORMA</span>
+            </div>
+            <button className="onboarding-exit" onClick={signOut}>خروج از حساب</button>
+          </div>
 
-            <form onSubmit={saveProfile} className="task-form">
-              <label>نام و نام خانوادگی</label>
-              <input
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                placeholder="نامت رو وارد کن"
-                required
-              />
+          <div className="onboarding-layout">
+            <aside className="onboarding-aside">
+              <span className="eyebrow">YOUR JOURNEY STARTS HERE</span>
+              <h1>مسیر موفقیتت رو <span>از اینجا</span> بساز.</h1>
+              <p>چند قدم کوتاه تا ساختن فضای اختصاصی مطالعه تو فاصله داریم.</p>
 
-              <label>رشته تحصیلی</label>
-              <select
-                value={field}
-                onChange={(e) => {
-                  setField(e.target.value);
-                  setSelectedSubjects([]);
-                }}
-              >
-                {Object.keys(subjectsByField).map((item) => (
-                  <option key={item} value={item}>{item}</option>
-                ))}
-              </select>
+              <div className="onboarding-decoration">
+                <span>✦</span>
+                <div>
+                  <strong>یک برنامه، مخصوص تو</strong>
+                  <small>با توجه به هدف‌ها و زمان‌های خودت</small>
+                </div>
+              </div>
 
-              <label>پایه تحصیلی</label>
-              <select value={grade} onChange={(e) => setGrade(e.target.value)}>
-                {["دهم", "یازدهم", "دوازدهم", "فارغ‌التحصیل"].map((item) => (
-                  <option key={item} value={item}>{item}</option>
-                ))}
-              </select>
+              <div className="onboarding-quote">
+                «هر قدم کوچک، شروع یک اتفاق بزرگه.»
+              </div>
+            </aside>
 
-              <label>مقطع و هدف تحصیلی</label>
-              <select value={studyStage} onChange={(e) => setStudyStage(e.target.value)}>
-                {["مدرسه", "کنکور", "امتحانات نهایی", "ترکیبی"].map((item) => (
-                  <option key={item} value={item}>{item}</option>
-                ))}
-              </select>
+            <div className="onboarding-card">
+              <div className="wizard-header">
+                <div>
+                  <span className="eyebrow">PERSONALIZE YOUR SPACE</span>
+                  <h2>{steps[step].title}</h2>
+                  <p>{steps[step].subtitle}</p>
+                </div>
+                <div className="wizard-step-number">
+                  <strong>0{step + 1}</strong>
+                  <span>/ 04</span>
+                </div>
+              </div>
 
-              <label>درس‌هایی که می‌خوای در برنامه‌ات باشن</label>
-              <div className="subject-options" style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
-                {subjectsByField[field].map((subject) => (
-                  <label key={subject} style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                    <input
-                      type="checkbox"
-                      checked={selectedSubjects.includes(subject)}
-                      onChange={() => toggleSubject(subject)}
-                    />
-                    {subject}
-                  </label>
+              <div className="wizard-progress">
+                <div style={{ width: `${((step + 1) / 4) * 100}%` }} />
+              </div>
+
+              <div className="wizard-steps">
+                {steps.map((item, index) => (
+                  <div
+                    key={item.title}
+                    className={`wizard-step ${index === step ? "current" : ""} ${index < step ? "completed" : ""}`}
+                  >
+                    <span>{index < step ? "✓" : item.icon}</span>
+                    <small>{item.title}</small>
+                  </div>
                 ))}
               </div>
 
-              <label>هدف روزانه مطالعه (ساعت)</label>
-              <input
-                type="number"
-                min="0"
-                max="24"
-                value={dailyHours}
-                onChange={(e) => setDailyHours(e.target.value)}
-              />
-
-              <label>دقیقه اضافه</label>
-              <input
-                type="number"
-                min="0"
-                max="59"
-                value={dailyMinutes}
-                onChange={(e) => setDailyMinutes(e.target.value)}
-              />
-
-              <label>هدف اصلی تو</label>
-              <input
-                value={dailyGoal}
-                onChange={(e) => setDailyGoal(e.target.value)}
-                placeholder="مثلاً آمادگی برای امتحانات"
-              />
-
-              <label>چه زمان‌هایی برای مطالعه در دسترس هستی؟</label>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 14 }}>
-                {["صبح", "ظهر", "عصر", "شب"].map((time) => (
-                  <label key={time} style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              <div className="wizard-content">
+                {step === 0 && (
+                  <div className="wizard-section">
+                    <div className="wizard-icon">✦</div>
+                    <h3>دوست داریم با چه اسمی صدات کنیم؟</h3>
+                    <p>نامت رو وارد کن تا فضای DORMA شخصی‌تر بشه.</p>
+                    <label className="field-label">نام و نام خانوادگی</label>
                     <input
-                      type="checkbox"
-                      checked={availableTimes.includes(time)}
-                      onChange={() => toggleAvailableTime(time)}
+                      className="premium-input"
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      placeholder="مثلاً درسا احسانی"
+                      autoFocus
                     />
-                    {time}
-                  </label>
-                ))}
+                    <div className="wizard-hint">✧ اطلاعاتت فقط برای حساب خودت استفاده می‌شه.</div>
+                  </div>
+                )}
+
+                {step === 1 && (
+                  <div className="wizard-section">
+                    <div className="wizard-icon">◇</div>
+                    <h3>مسیر تحصیلی خودت رو انتخاب کن</h3>
+                    <p>این اطلاعات کمک می‌کنه درس‌های متناسب با تو نمایش داده بشن.</p>
+
+                    <label className="field-label">رشته تحصیلی</label>
+                    <div className="choice-grid">
+                      {Object.keys(subjectsByField).map((item) => (
+                        <button
+                          type="button"
+                          key={item}
+                          className={`choice-card ${field === item ? "chosen" : ""}`}
+                          onClick={() => {
+                            setField(item);
+                            setSelectedSubjects([]);
+                          }}
+                        >
+                          <span>{item === "تجربی" ? "⚗" : item === "ریاضی" ? "∑" : item === "انسانی" ? "✧" : item === "هنر" ? "◈" : "⌘"}</span>
+                          <strong>{item}</strong>
+                          <small>{field === item ? "انتخاب شده" : "انتخاب رشته"}</small>
+                        </button>
+                      ))}
+                    </div>
+
+                    <label className="field-label">پایه تحصیلی</label>
+                    <div className="choice-row">
+                      {["دهم", "یازدهم", "دوازدهم", "فارغ‌التحصیل"].map((item) => (
+                        <button
+                          type="button"
+                          key={item}
+                          className={`choice-chip ${grade === item ? "chosen" : ""}`}
+                          onClick={() => setGrade(item)}
+                        >
+                          {item}
+                        </button>
+                      ))}
+                    </div>
+
+                    <label className="field-label">مقطع و هدف</label>
+                    <div className="choice-row">
+                      {["مدرسه", "کنکور", "امتحانات نهایی", "ترکیبی"].map((item) => (
+                        <button
+                          type="button"
+                          key={item}
+                          className={`choice-chip ${studyStage === item ? "chosen" : ""}`}
+                          onClick={() => setStudyStage(item)}
+                        >
+                          {item}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {step === 2 && (
+                  <div className="wizard-section">
+                    <div className="wizard-icon">✧</div>
+                    <h3>چه درس‌هایی رو دنبال می‌کنی؟</h3>
+                    <p>می‌تونی چند درس رو هم‌زمان انتخاب کنی.</p>
+
+                    <div className="subject-grid">
+                      {subjectsByField[field].map((subject, index) => (
+                        <button
+                          type="button"
+                          key={subject}
+                          className={`subject-card ${selectedSubjects.includes(subject) ? "chosen" : ""}`}
+                          onClick={() => toggleSubject(subject)}
+                        >
+                          <span className="subject-symbol">{["✦", "◇", "✧", "◈"][index % 4]}</span>
+                          <strong>{subject}</strong>
+                          <span className="subject-check">
+                            {selectedSubjects.includes(subject) ? "✓" : "+"}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="selection-count">
+                      {selectedSubjects.length} درس انتخاب شده
+                    </div>
+                  </div>
+                )}
+
+                {step === 3 && (
+                  <div className="wizard-section">
+                    <div className="wizard-icon">♡</div>
+                    <h3>برنامه ایده‌آلت چه شکلیه؟</h3>
+                    <p>هدف و زمان‌های مطالعه‌ات رو مشخص کن.</p>
+
+                    <label className="field-label">هدف مطالعه روزانه</label>
+                    <div className="study-target">
+                      <div>
+                        <strong>ساعت</strong>
+                        <input
+                          type="number"
+                          min="0"
+                          max="24"
+                          value={dailyHours}
+                          onChange={(e) => setDailyHours(e.target.value)}
+                        />
+                      </div>
+                      <span>:</span>
+                      <div>
+                        <strong>دقیقه</strong>
+                        <input
+                          type="number"
+                          min="0"
+                          max="59"
+                          value={dailyMinutes}
+                          onChange={(e) => setDailyMinutes(e.target.value)}
+                        />
+                      </div>
+                    </div>
+
+                    <label className="field-label">هدف اصلی تو</label>
+                    <input
+                      className="premium-input"
+                      value={dailyGoal}
+                      onChange={(e) => setDailyGoal(e.target.value)}
+                      placeholder="مثلاً آمادگی برای کنکور"
+                    />
+
+                    <label className="field-label">چه زمان‌هایی در دسترس هستی؟</label>
+                    <div className="time-grid">
+                      {["صبح", "ظهر", "عصر", "شب"].map((time) => (
+                        <button
+                          type="button"
+                          key={time}
+                          className={`time-card ${availableTimes.includes(time) ? "chosen" : ""}`}
+                          onClick={() => toggleAvailableTime(time)}
+                        >
+                          <span>{time === "صبح" ? "☀" : time === "ظهر" ? "◉" : time === "عصر" ? "☼" : "☾"}</span>
+                          {time}
+                          {availableTimes.includes(time) && <b>✓</b>}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
 
-              {profileError && (
-                <p style={{ color: "#d94865" }}>{profileError}</p>
-              )}
+              {profileError && <p className="error-message">{profileError}</p>}
 
-              <button type="submit" disabled={savingProfile}>
-                {savingProfile ? "در حال ذخیره..." : "ذخیره اطلاعات و ورود به داشبورد"}
-              </button>
-            </form>
+              <div className="wizard-actions">
+                {step > 0 ? (
+                  <button
+                    type="button"
+                    className="wizard-back"
+                    onClick={() => {
+                      setProfileError("");
+                      setStep((old) => old - 1);
+                    }}
+                  >
+                    مرحله قبل
+                  </button>
+                ) : (
+                  <span />
+                )}
 
-            <button
-              type="button"
-              onClick={signOut}
-              style={{ marginTop: 18 }}
-            >
-              خروج از حساب
-            </button>
+                {step < 3 ? (
+                  <button type="button" className="wizard-next" onClick={nextStep}>
+                    ادامه
+                    <span>←</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="wizard-next"
+                    disabled={savingProfile}
+                    onClick={saveProfile}
+                  >
+                    {savingProfile ? "در حال ذخیره..." : "ساخت فضای اختصاصی من"}
+                    <span>✦</span>
+                  </button>
+                )}
+              </div>
+
+              <div className="wizard-footer">
+                DORMA ✦ قدم‌به‌قدم تا هدف‌های بزرگ
+              </div>
+            </div>
           </div>
         </section>
       </main>
@@ -602,13 +741,8 @@ export default function Home() {
       <section className="content">
         <header>
           <span>فضای اختصاصی {profile.full_name || "دانش‌آموز"}</span>
-
           <div className="header-actions">
-            <button
-              className="theme-toggle"
-              onClick={toggleTheme}
-              aria-label="تغییر تم"
-            >
+            <button className="theme-toggle" onClick={toggleTheme} aria-label="تغییر تم">
               <span className={`theme-option ${theme === "light" ? "active" : ""}`}>☀</span>
               <span className={`theme-option ${theme === "dark" ? "active" : ""}`}>☾</span>
             </button>
@@ -622,9 +756,7 @@ export default function Home() {
             <div className="welcome">
               <span className="eyebrow">WELCOME TO DORMA</span>
               <h2>{profile.full_name}، آینده‌ات رو <span>هوشمندانه</span> بساز.</h2>
-              <p>
-                {profile.field} · پایه {profile.grade} · {profile.study_stage}
-              </p>
+              <p>{profile.field} · پایه {profile.grade} · {profile.study_stage}</p>
               <p>{profile.daily_goal}</p>
             </div>
 
@@ -634,13 +766,11 @@ export default function Home() {
                 <strong>{studyHours} ساعت و {studyMinutes} دقیقه</strong>
                 <small>زمان مطالعه امروز</small>
               </article>
-
               <article>
                 <span>تست‌های ثبت‌شده</span>
                 <strong>{tests}</strong>
                 <small>تعداد تست‌های امروز</small>
               </article>
-
               <article>
                 <span>پیشرفت برنامه امروز</span>
                 <strong>{progress}٪</strong>
@@ -651,30 +781,21 @@ export default function Home() {
             <div className="panel">
               <span className="eyebrow">TODAY'S STUDY PLAN</span>
               <h3>برنامه مطالعه امروز</h3>
-
               <div className="progress-track">
                 <div className="progress-fill" style={{ width: `${progress}%` }} />
               </div>
-
               <p>{progress}٪ از برنامه امروزت تکمیل شده.</p>
-
               <div className="task-list">
                 {tasks.map((task) => (
                   <div className="task-item" key={task.id}>
                     <label className="task-check">
-                      <input
-                        type="checkbox"
-                        checked={task.done}
-                        onChange={() => toggleTask(task.id)}
-                      />
+                      <input type="checkbox" checked={task.done} onChange={() => toggleTask(task.id)} />
                       <span className="custom-check" />
                     </label>
-
                     <div className={task.done ? "task-info done" : "task-info"}>
                       <strong>{task.subject}</strong>
                       <small>{task.detail}</small>
                     </div>
-
                     <span className="task-duration">{task.duration}</span>
                   </div>
                 ))}
@@ -684,7 +805,6 @@ export default function Home() {
             <div className="panel quick-panel">
               <span className="eyebrow">QUICK ACTIONS</span>
               <h3>ثبت عملکرد امروز</h3>
-
               <div className="quick-actions">
                 <button onClick={addStudyTime}>+ ثبت ۳۰ دقیقه مطالعه</button>
                 <button onClick={() => setTests((old) => old + 10)}>+ ثبت ۱۰ تست</button>
@@ -698,30 +818,16 @@ export default function Home() {
             <span className="eyebrow">STUDY PLANNER</span>
             <h3>برنامه‌ریزی درسی</h3>
             <p>درس‌های موردنظرت رو به برنامه امروز اضافه کن.</p>
-
             <div className="task-form">
-              <input
-                value={newSubject}
-                onChange={(e) => setNewSubject(e.target.value)}
-                placeholder="نام درس"
-              />
-              <input
-                value={newDetail}
-                onChange={(e) => setNewDetail(e.target.value)}
-                placeholder="توضیحات فعالیت"
-              />
+              <input value={newSubject} onChange={(e) => setNewSubject(e.target.value)} placeholder="نام درس" />
+              <input value={newDetail} onChange={(e) => setNewDetail(e.target.value)} placeholder="توضیحات فعالیت" />
               <button onClick={addTask}>افزودن به برنامه +</button>
             </div>
-
             <div className="task-list">
               {tasks.map((task) => (
                 <div className="task-item" key={task.id}>
                   <label className="task-check">
-                    <input
-                      type="checkbox"
-                      checked={task.done}
-                      onChange={() => toggleTask(task.id)}
-                    />
+                    <input type="checkbox" checked={task.done} onChange={() => toggleTask(task.id)} />
                     <span className="custom-check" />
                   </label>
                   <div className={task.done ? "task-info done" : "task-info"}>
@@ -739,9 +845,7 @@ export default function Home() {
           <div className="panel">
             <span className="eyebrow">DORMA AI COUNSELOR</span>
             <h3>مشاور هوشمند DORMA</h3>
-            <p>
-              این بخش برای تحلیل عملکرد، پیشنهاد برنامه و پاسخ به سؤال‌های درسی طراحی شده است.
-            </p>
+            <p>این بخش برای تحلیل عملکرد، پیشنهاد برنامه و پاسخ به سؤال‌های درسی طراحی شده است.</p>
             <p>قابلیت گفت‌وگوی هوشمند در مرحله بعد به این بخش متصل می‌شود.</p>
           </div>
         )}
@@ -757,7 +861,6 @@ export default function Home() {
               </div>
               <p>تعداد فعالیت‌های تکمیل‌شده: {completed} از {tasks.length}</p>
             </div>
-
             <div className="stats">
               <article>
                 <span>زمان مطالعه</span>
@@ -778,9 +881,7 @@ export default function Home() {
           </>
         )}
 
-        <footer>
-          DORMA ✦ ساخته‌شده با عشق، برای رویاهای بزرگ
-        </footer>
+        <footer>DORMA ✦ ساخته‌شده با عشق، برای رویاهای بزرگ</footer>
       </section>
     </main>
   );
