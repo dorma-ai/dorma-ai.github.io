@@ -1446,3 +1446,212 @@ footer {
     font-size: 11px;
   }
 }
+
+/* =================================
+   DORMA — PREMIUM AUTH RESTORE
+================================= */
+
+.auth-screen {
+  min-height: 100vh;
+  width: 100%;
+  direction: rtl;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 25px 16px;
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 15% 15%, #f0defb, transparent 35%),
+    radial-gradient(circle at 85% 85%, #fbe2ef, transparent 35%),
+    #fcf8ff;
+}
+
+.auth-card {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 440px;
+  padding: 38px 34px;
+  border-radius: 28px;
+  border: 1px solid rgba(184,151,204,.25);
+  background: rgba(255,255,255,.82);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  box-shadow: 0 25px 75px rgba(112,76,139,.13);
+}
+
+.auth-brand {
+  text-align: center;
+  margin-bottom: 28px;
+}
+
+.auth-logo {
+  width: 62px;
+  height: 62px;
+  margin: 0 auto 13px;
+  display: grid;
+  place-items: center;
+  border-radius: 20px;
+  color: white;
+  font-size: 27px;
+  font-weight: 900;
+  background: linear-gradient(135deg,#b48be8,#e5a6cf);
+  box-shadow: 0 9px 25px rgba(167,122,197,.25);
+}
+
+.auth-brand h1,
+.auth-brand strong {
+  color: #493653;
+  font-size: 25px;
+  font-weight: 900;
+  letter-spacing: 3px;
+}
+
+.auth-heading {
+  text-align: center;
+  margin-bottom: 24px;
+}
+
+.auth-heading h2 {
+  color: #493653;
+  font-size: 22px;
+  font-weight: 900;
+  margin: 0 0 9px;
+}
+
+.auth-heading p {
+  color: #94869f;
+  font-size: 12px;
+  line-height: 2;
+  margin: 0;
+}
+
+.auth-tabs {
+  display: flex;
+  gap: 7px;
+  padding: 5px;
+  margin-bottom: 23px;
+  border-radius: 14px;
+  background: #f5eff9;
+}
+
+.auth-tabs button {
+  flex: 1;
+  min-height: 42px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: #94869f;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  transition: .2s;
+}
+
+.auth-tabs button.active,
+.auth-tabs button[aria-selected="true"] {
+  color: #8254a5;
+  background: white;
+  box-shadow: 0 3px 12px rgba(112,76,139,.09);
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.auth-form label {
+  display: block;
+  color: #594666;
+  font-size: 12px;
+  font-weight: 800;
+  margin-bottom: 5px;
+}
+
+.auth-form input {
+  width: 100%;
+  min-height: 49px;
+  padding: 12px 14px;
+  border: 1px solid rgba(184,151,204,.3);
+  border-radius: 13px;
+  outline: none;
+  background: #fff;
+  color: #382b46;
+  font: inherit;
+  font-size: 13px;
+  transition: .2s;
+}
+
+.auth-form input:focus {
+  border-color: #a77ac5;
+  box-shadow: 0 0 0 4px rgba(167,122,197,.1);
+}
+
+.auth-form input::placeholder {
+  color: #b5a8bd;
+}
+
+.auth-submit {
+  width: 100%;
+  min-height: 51px;
+  margin-top: 8px;
+  border: 0;
+  border-radius: 14px;
+  color: white;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  background: linear-gradient(120deg,#a77bd1,#d99bc9);
+  box-shadow: 0 8px 20px rgba(173,132,212,.23);
+  transition: .25s;
+}
+
+.auth-submit:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 25px rgba(173,132,212,.3);
+}
+
+.auth-submit:disabled {
+  opacity: .6;
+  cursor: wait;
+}
+
+.success-message,
+.error-message {
+  padding: 12px 14px;
+  border-radius: 12px;
+  font-size: 12px;
+  line-height: 1.9;
+  text-align: center;
+}
+
+.success-message {
+  color: #39866b;
+  background: rgba(73,181,139,.1);
+}
+
+.auth-card .error-message {
+  color: #c45f7d;
+  background: rgba(225,115,145,.1);
+}
+
+.auth-footer {
+  margin-top: 24px;
+  text-align: center;
+  color: #a394ad;
+  font-size: 10px;
+  line-height: 2;
+}
+
+@media (max-width: 520px) {
+  .auth-screen {
+    padding: 18px 13px;
+  }
+
+  .auth-card {
+    padding: 29px 21px;
+    border-radius: 23px;
+  }
+}
