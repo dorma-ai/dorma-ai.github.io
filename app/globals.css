@@ -1,20 +1,26 @@
+
 @import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap');
 
 :root {
-  --bg: #100d18;
-  --panel: #1b1625;
-  --panel-light: #241d30;
-  --purple: #b99aff;
-  --gold: #d9c39a;
-  --text: #f5f0fc;
-  --muted: #a49aaf;
+  color-scheme: light;
+  --bg: #fcf8ff;
+  --panel: #ffffff;
+  --panel-light: #f7effc;
+  --primary: #a77ac5;
+  --primary-soft: #f0e3f8;
+  --pink: #e8a8c7;
+  --text: #342b40;
+  --muted: #92869c;
+  --border: #eee3f3;
+  --shadow: 0 12px 35px #76518a12;
 }
 
 * {
   box-sizing: border-box;
 }
 
-html, body {
+html,
+body {
   margin: 0;
   min-height: 100%;
 }
@@ -23,6 +29,7 @@ body {
   background: var(--bg);
   color: var(--text);
   font-family: 'Vazirmatn', sans-serif;
+  transition: background .3s, color .3s;
 }
 
 button {
@@ -34,18 +41,21 @@ button {
   display: flex;
   min-height: 100vh;
   background:
-    radial-gradient(ellipse at 85% 5%, #49326335, transparent 40%),
+    radial-gradient(ellipse at 85% 5%, #efdafa80, transparent 38%),
+    radial-gradient(ellipse at 10% 90%, #fce4f080, transparent 35%),
     var(--bg);
+  transition: background .3s, color .3s;
 }
 
 .sidebar {
   width: 255px;
   min-height: 100vh;
   padding: 36px 22px;
-  background: #17121f;
-  border-left: 1px solid #ffffff0d;
+  background: #fffaff;
+  border-left: 1px solid var(--border);
   display: flex;
   flex-direction: column;
+  box-shadow: 8px 0 35px #9c76ad08;
 }
 
 .sidebar h1 {
@@ -53,10 +63,11 @@ button {
   font-size: 34px;
   letter-spacing: 5px;
   font-weight: 800;
+  color: #473354;
 }
 
 .sidebar h1 span {
-  color: var(--purple);
+  color: var(--primary);
 }
 
 .tagline {
@@ -68,7 +79,7 @@ button {
 
 .sidebar nav {
   display: grid;
-  gap: 12px;
+  gap: 11px;
   margin-top: 65px;
 }
 
@@ -77,24 +88,30 @@ button {
   border: 1px solid transparent;
   color: var(--muted);
   background: transparent;
-  border-radius: 12px;
+  border-radius: 14px;
   padding: 14px;
-  transition: .2s;
+  transition: .25s;
 }
 
 .sidebar nav button:hover,
 .sidebar nav button.selected {
-  color: var(--text);
-  background: #b99aff18;
-  border-color: #b99aff35;
+  color: #80549c;
+  background: linear-gradient(120deg, #f4e8fb, #fcecf4);
+  border-color: #ead7f3;
+  box-shadow: 0 5px 18px #a77ac51a;
 }
 
 .side-bottom {
   margin-top: auto;
   padding: 20px;
-  border: 1px solid #d9c39a25;
-  border-radius: 16px;
-  color: var(--gold);
+  border: 1px solid #ecd8f4;
+  border-radius: 18px;
+  color: #9468ad;
+  background: linear-gradient(135deg, #f8effc, #fff1f6);
+}
+
+.side-bottom span {
+  font-size: 22px;
 }
 
 .content {
@@ -111,14 +128,15 @@ header {
 }
 
 .avatar {
-  width: 42px;
-  height: 42px;
+  width: 44px;
+  height: 44px;
   display: grid;
   place-items: center;
-  border-radius: 50%;
-  color: var(--bg);
+  border-radius: 15px;
+  color: white;
   font-weight: 800;
-  background: linear-gradient(135deg, var(--gold), var(--purple));
+  background: linear-gradient(135deg, #b78bd2, #e6a9c8);
+  box-shadow: 0 7px 18px #b78bd244;
 }
 
 .welcome {
@@ -126,19 +144,21 @@ header {
 }
 
 .eyebrow {
-  color: var(--gold);
+  color: #ad83c4;
   font-size: 11px;
   letter-spacing: 2px;
+  font-weight: 700;
 }
 
 .welcome h2 {
   font-size: clamp(30px, 5vw, 52px);
   line-height: 1.5;
   margin: 15px 0;
+  color: #3d3049;
 }
 
 .welcome h2 span {
-  color: var(--purple);
+  color: #b07acb;
 }
 
 .welcome p,
@@ -155,10 +175,18 @@ header {
 
 .stats article,
 .panel {
-  background: linear-gradient(145deg, #211a2c, #181321);
-  border: 1px solid #ffffff12;
-  border-radius: 20px;
+  background: linear-gradient(145deg, #ffffff, #fdf8ff);
+  border: 1px solid var(--border);
+  border-radius: 22px;
   padding: 25px;
+  box-shadow: var(--shadow);
+  transition: transform .25s, box-shadow .25s;
+}
+
+.stats article:hover,
+.panel:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 16px 38px #76518a1c;
 }
 
 .stats article span,
@@ -171,7 +199,7 @@ header {
   display: block;
   font-size: 25px;
   margin: 18px 0 8px;
-  color: var(--purple);
+  color: #a477c1;
 }
 
 .stats article small {
@@ -185,13 +213,86 @@ header {
 
 .panel h3 {
   font-size: 22px;
+  color: #493653;
 }
 
 footer {
   color: var(--muted);
   text-align: center;
-  font-size: 11px;
+  font-size: 12px;
   margin-top: 60px;
+  padding: 20px;
+  border-top: 1px solid var(--border);
+}
+
+/* DARK THEME */
+
+.dorma[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #191421;
+  --panel: #251d30;
+  --panel-light: #30253b;
+  --primary: #d1a9eb;
+  --primary-soft: #392b47;
+  --pink: #e6a6ca;
+  --text: #f7effb;
+  --muted: #b5a8bf;
+  --border: #ffffff16;
+  --shadow: 0 12px 35px #00000025;
+
+  background:
+    radial-gradient(ellipse at 85% 5%, #65427b45, transparent 40%),
+    radial-gradient(ellipse at 10% 90%, #6c3b6340, transparent 35%),
+    var(--bg);
+}
+
+.dorma[data-theme="dark"] .sidebar {
+  background: #201829;
+  border-color: var(--border);
+}
+
+.dorma[data-theme="dark"] .sidebar h1,
+.dorma[data-theme="dark"] .welcome h2,
+.dorma[data-theme="dark"] .panel h3 {
+  color: var(--text);
+}
+
+.dorma[data-theme="dark"] .sidebar nav button:hover,
+.dorma[data-theme="dark"] .sidebar nav button.selected {
+  color: #f7eaff;
+  background: #b98bd225;
+  border-color: #b98bd255;
+}
+
+.dorma[data-theme="dark"] .side-bottom {
+  background: #30243a;
+  border-color: #b98bd244;
+  color: #e2c0f3;
+}
+
+.dorma[data-theme="dark"] .stats article,
+.dorma[data-theme="dark"] .panel {
+  background: linear-gradient(145deg, #2b2236, #211a2b);
+  border-color: var(--border);
+}
+
+.dorma[data-theme="dark"] .welcome h2 span,
+.dorma[data-theme="dark"] .stats article strong {
+  color: #d1a9eb;
+}
+
+@media (max-width: 900px) {
+  .sidebar {
+    width: 220px;
+  }
+
+  .content {
+    padding: 28px 3%;
+  }
+
+  .stats {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }
 
 @media (max-width: 700px) {
@@ -203,16 +304,21 @@ footer {
     width: 100%;
     min-height: auto;
     padding: 20px;
+    border-left: 0;
+    border-bottom: 1px solid var(--border);
   }
 
   .sidebar nav {
     display: flex;
     overflow-x: auto;
     margin-top: 20px;
+    gap: 8px;
+    padding-bottom: 5px;
   }
 
   .sidebar nav button {
     white-space: nowrap;
+    padding: 11px 14px;
   }
 
   .side-bottom {
@@ -229,5 +335,20 @@ footer {
 
   .stats {
     grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .stats article,
+  .panel {
+    padding: 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
   }
 }
