@@ -2024,3 +2024,39 @@ footer {
     min-height: 40px;
   }
 }
+/* DORMA — MOBILE WELCOME COMPACT */
+
+@media (max-width: 650px) {
+  .welcome {
+    padding: 21px 18px;
+    margin-bottom: 14px;
+    border-radius: 21px;
+  }
+
+  .welcome .eyebrow {
+    font-size: 9px;
+    letter-spacing: 1.6px;
+  }
+
+  .welcome h2 {
+    font-size: 22px;
+    line-height: 1.8;
+    margin: 9px 0;
+  }
+
+  .welcome p {
+    font-size: 12px;
+    line-height: 1.8;
+    margin: 7px 0;
+  }
+}
+
+@media (max-width: 380px) {
+  .welcome {
+    padding: 18px 15px;
+  }
+
+  .welcome h2 {
+    font-size: 20px;
+  }
+}
