@@ -129,6 +129,13 @@ export default function Home() {
   const [newDetail, setNewDetail] = useState("");
   const [dataError, setDataError] = useState("");
 
+  const [studySubject, setStudySubject] = useState("");
+  const [studyDuration, setStudyDuration] = useState("30");
+  const [testSubject, setTestSubject] = useState("");
+  const [testCount, setTestCount] = useState("10");
+  const [savingStudy, setSavingStudy] = useState(false);
+  const [savingTests, setSavingTests] = useState(false);
+
   const [weekLogs, setWeekLogs] = useState<WeekLog[]>([]);
   const [weekTests, setWeekTests] = useState<WeekTest[]>([]);
   const [weekTasks, setWeekTasks] = useState<WeekTask[]>([]);
@@ -212,6 +219,8 @@ export default function Home() {
         setDailyMinutes(String(saved.daily_study_minutes ?? 0));
         setDailyGoal(saved.daily_goal ?? "");
         setAvailableTimes(saved.available_times ?? []);
+        setStudySubject(saved.selected_subjects?.[0] ?? "");
+        setTestSubject(saved.selected_subjects?.[0] ?? "");
       } else {
         setProfile(null);
         setStep(0);
@@ -227,7 +236,6 @@ export default function Home() {
     };
   }, [user]);
 
-  // دریافت برنامه و اطلاعات امروز
   useEffect(() => {
     if (!user || !profile) return;
 
@@ -330,7 +338,6 @@ export default function Home() {
     };
   }, [user, profile]);
 
-  // دریافت گزارش واقعی هفت روز اخیر
   useEffect(() => {
     if (!user || !profile) return;
 
@@ -624,67 +631,104 @@ export default function Home() {
   };
 
   const addStudyTime = async () => {
-    if (!user) return;
+    if (!user || savingStudy) return;
 
+    const duration = Number(studyDuration);
+
+    if (!studySubject) {
+      setDataError("لطفاً درس مطالعه را انتخاب کن.");
+      return;
+    }
+
+    if (!Number.isInteger(duration) || duration < 1 || duration > 1440) {
+      setDataError("مدت مطالعه باید بین ۱ تا ۱۴۴۰ دقیقه باشد.");
+      return;
+    }
+
+    setSavingStudy(true);
     setDataError("");
+
+    const today = getToday();
 
     const { error } = await supabase.from("study_logs").insert({
       user_id: user.id,
-      subject: "مطالعه عمومی",
-      duration_minutes: 30,
-      study_date: getToday(),
-      description: "ثبت سریع ۳۰ دقیقه مطالعه",
+      subject: studySubject,
+      duration_minutes: duration,
+      study_date: today,
+      description: `ثبت ${duration} دقیقه مطالعه ${studySubject}`,
     });
 
     if (error) {
       setDataError("ثبت ساعت مطالعه انجام نشد: " + error.message);
+      setSavingStudy(false);
       return;
     }
 
-    const total = studyHours * 60 + studyMinutes + 30;
+    const total = studyHours * 60 + studyMinutes + duration;
     setStudyHours(Math.floor(total / 60));
     setStudyMinutes(total % 60);
 
     setWeekLogs((old) => [
       ...old,
       {
-        subject: "مطالعه عمومی",
-        duration_minutes: 30,
-        study_date: getToday(),
+        subject: studySubject,
+        duration_minutes: duration,
+        study_date: today,
       },
     ]);
+
+    setSavingStudy(false);
   };
 
   const addTests = async () => {
-    if (!user) return;
+    if (!user || savingTests) return;
 
+    const count = Number(testCount);
+
+    if (!testSubject) {
+      setDataError("لطفاً درس تست را انتخاب کن.");
+      return;
+    }
+
+    if (!Number.isInteger(count) || count < 1 || count > 10000) {
+      setDataError("تعداد تست باید عددی بین ۱ تا ۱۰۰۰۰ باشد.");
+      return;
+    }
+
+    setSavingTests(true);
     setDataError("");
+
+    const today = getToday();
 
     const { error } = await supabase.from("study_tests").insert({
       user_id: user.id,
-      subject: "عمومی",
-      test_title: "ثبت سریع ۱۰ تست",
-      total_questions: 10,
+      subject: testSubject,
+      test_title: `ثبت ${count} تست ${testSubject}`,
+      total_questions: count,
       correct_answers: 0,
       wrong_answers: 0,
-      unanswered: 10,
-      test_date: getToday(),
+      unanswered: count,
+      test_date: today,
     });
 
     if (error) {
       setDataError("ثبت تست انجام نشد: " + error.message);
+      setSavingTests(false);
       return;
     }
 
-    setTests((old) => old + 10);
+    setTests((old) => old + count);
+
     setWeekTests((old) => [
       ...old,
       {
-        subject: "عمومی",
-        total_questions: 10,
-        test_date: getToday(),
+        subject: testSubject,
+        total_questions: count,
+        test_date: today,
       },
     ]);
+
+    setSavingTests(false);
   };
 
   const completed = tasks.filter((task) => task.done).length;
@@ -692,7 +736,6 @@ export default function Home() {
     ? Math.round((completed / tasks.length) * 100)
     : 0;
 
-  // محاسبات گزارش هفتگی
   const weekTotalMinutes = weekLogs.reduce(
     (sum, item) => sum + (item.duration_minutes ?? 0),
     0
@@ -1255,9 +1298,63 @@ export default function Home() {
             <div className="panel quick-panel">
               <span className="eyebrow">QUICK ACTIONS</span>
               <h3>ثبت عملکرد امروز</h3>
-              <div className="quick-actions">
-                <button onClick={addStudyTime}>+ ثبت ۳۰ دقیقه مطالعه</button>
-                <button onClick={addTests}>+ ثبت ۱۰ تست</button>
+
+              <div className="record-card">
+                <h4>✦ ثبت زمان مطالعه</h4>
+                <label className="field-label">درس موردنظر</label>
+                <select
+                  className="premium-input"
+                  value={studySubject}
+                  onChange={(e) => setStudySubject(e.target.value)}
+                >
+                  <option value="">انتخاب درس</option>
+                  {(profile.selected_subjects ?? []).map((subject) => (
+                    <option key={subject} value={subject}>{subject}</option>
+                  ))}
+                </select>
+
+                <label className="field-label">مدت مطالعه به دقیقه</label>
+                <input
+                  className="premium-input"
+                  type="number"
+                  min="1"
+                  max="1440"
+                  value={studyDuration}
+                  onChange={(e) => setStudyDuration(e.target.value)}
+                />
+
+                <button onClick={addStudyTime} disabled={savingStudy}>
+                  {savingStudy ? "در حال ثبت..." : "ثبت زمان مطالعه"}
+                </button>
+              </div>
+
+              <div className="record-card">
+                <h4>◇ ثبت تعداد تست</h4>
+                <label className="field-label">درس موردنظر</label>
+                <select
+                  className="premium-input"
+                  value={testSubject}
+                  onChange={(e) => setTestSubject(e.target.value)}
+                >
+                  <option value="">انتخاب درس</option>
+                  {(profile.selected_subjects ?? []).map((subject) => (
+                    <option key={subject} value={subject}>{subject}</option>
+                  ))}
+                </select>
+
+                <label className="field-label">تعداد تست</label>
+                <input
+                  className="premium-input"
+                  type="number"
+                  min="1"
+                  max="10000"
+                  value={testCount}
+                  onChange={(e) => setTestCount(e.target.value)}
+                />
+
+                <button onClick={addTests} disabled={savingTests}>
+                  {savingTests ? "در حال ثبت..." : "ثبت تعداد تست"}
+                </button>
               </div>
             </div>
           </>
@@ -2015,6 +2112,64 @@ export default function Home() {
           font-size: 12px;
         }
 
+        .record-card {
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
+          margin-top: 18px;
+          padding: 18px;
+          border: 1px solid rgba(167, 122, 197, .18);
+          border-radius: 18px;
+          background: rgba(167, 122, 197, .055);
+        }
+
+        .record-card h4 {
+          margin: 0 0 5px;
+          font-size: 14px;
+        }
+
+        .record-card .premium-input {
+          width: 100%;
+          min-height: 43px;
+          padding: 10px 12px;
+          border: 1px solid var(--border, rgba(120, 90, 140, .2));
+          border-radius: 12px;
+          background: var(--panel-solid, #fff);
+          color: var(--text, #382b46);
+          font: inherit;
+          font-size: 13px;
+          outline: none;
+        }
+
+        .record-card .premium-input:focus {
+          border-color: var(--primary, #a77ac5);
+        }
+
+        .record-card button {
+          min-height: 43px;
+          margin-top: 5px;
+          padding: 10px 16px;
+          border: 0;
+          border-radius: 12px;
+          background: linear-gradient(135deg, #b78bd2, #9167b5);
+          color: #fff;
+          font-family: inherit;
+          font-size: 12px;
+          font-weight: 800;
+          cursor: pointer;
+          transition: opacity .2s ease, transform .2s ease;
+        }
+
+        .record-card button:hover {
+          transform: translateY(-1px);
+        }
+
+        .record-card button:disabled {
+          opacity: .6;
+          cursor: wait;
+          transform: none;
+        }
+
         @media (max-width: 480px) {
           .dorma-logout {
             min-height: 34px;
@@ -2059,6 +2214,10 @@ export default function Home() {
 
           .chart-day-label {
             font-size: 9px;
+          }
+
+          .record-card {
+            padding: 14px;
           }
         }
       `}</style>
