@@ -77,6 +77,11 @@ export default function Home() {
   const [newSubject, setNewSubject] = useState("");
   const [newDetail, setNewDetail] = useState("");
 
+  // تأیید خروج
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+  const [logoutBusy, setLogoutBusy] = useState(false);
+  const [logoutError, setLogoutError] = useState("");
+
   useEffect(() => {
     const savedTheme = localStorage.getItem("dorma-theme");
     if (savedTheme === "light" || savedTheme === "dark") {
@@ -166,6 +171,21 @@ export default function Home() {
       activeEffect = false;
     };
   }, [user]);
+
+  // بستن پنجره خروج با کلید Escape
+  useEffect(() => {
+    if (!showLogoutConfirm) return;
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !logoutBusy) {
+        setShowLogoutConfirm(false);
+        setLogoutError("");
+      }
+    };
+
+    window.addEventListener("keydown", handleEscape);
+    return () => window.removeEventListener("keydown", handleEscape);
+  }, [showLogoutConfirm, logoutBusy]);
 
   const toggleTheme = () => {
     const next = theme === "light" ? "dark" : "light";
@@ -300,12 +320,24 @@ export default function Home() {
   };
 
   const signOut = async () => {
-    await supabase.auth.signOut();
+    setLogoutBusy(true);
+    setLogoutError("");
+
+    const { error } = await supabase.auth.signOut();
+
+    if (error) {
+      setLogoutError("خروج انجام نشد. دوباره تلاش کن.");
+      setLogoutBusy(false);
+      return;
+    }
+
     setProfile(null);
     setTasks([]);
     setActive("dashboard");
     setEmail("");
     setPassword("");
+    setShowLogoutConfirm(false);
+    setLogoutBusy(false);
   };
 
   const addTask = () => {
@@ -457,7 +489,9 @@ export default function Home() {
               <span className="onboarding-brand-mark">D.</span>
               <span>DORMA</span>
             </div>
-            <button className="onboarding-exit" onClick={signOut}>خروج از حساب</button>
+            <button className="onboarding-exit" onClick={() => setShowLogoutConfirm(true)}>
+              خروج از حساب
+            </button>
           </div>
 
           <div className="onboarding-layout">
@@ -710,6 +744,26 @@ export default function Home() {
             </div>
           </div>
         </section>
+
+        {showLogoutConfirm && (
+          <div className="dorma-logout-overlay" onClick={() => !logoutBusy && setShowLogoutConfirm(false)}>
+            <div className="dorma-logout-modal" dir="rtl" onClick={(e) => e.stopPropagation()}>
+              <div className="dorma-logout-icon">↗</div>
+              <span className="dorma-logout-eyebrow">DORMA ACCOUNT</span>
+              <h3>می‌خوای خارج بشی؟</h3>
+              <p>با خروج از حساب، برای ورود دوباره باید اطلاعات حسابت رو وارد کنی.</p>
+              {logoutError && <p className="dorma-logout-error">{logoutError}</p>}
+              <div className="dorma-logout-actions">
+                <button type="button" className="dorma-logout-cancel" onClick={() => setShowLogoutConfirm(false)} disabled={logoutBusy}>
+                  بی‌خیال
+                </button>
+                <button type="button" className="dorma-logout-confirm" onClick={signOut} disabled={logoutBusy}>
+                  {logoutBusy ? "در حال خروج..." : "بله، خارج شو"}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </main>
     );
   }
@@ -747,7 +801,18 @@ export default function Home() {
               <span className={`theme-option ${theme === "dark" ? "active" : ""}`}>☾</span>
             </button>
             <div className="avatar">{(profile.full_name || "D").charAt(0)}</div>
-            <button onClick={signOut}>خروج</button>
+            <button
+              type="button"
+              className="dorma-logout"
+              onClick={() => {
+                setLogoutError("");
+                setShowLogoutConfirm(true);
+              }}
+              aria-label="خروج از حساب"
+            >
+              <span className="dorma-logout-arrow">↗</span>
+              <span>خروج</span>
+            </button>
           </div>
         </header>
 
@@ -883,6 +948,229 @@ export default function Home() {
 
         <footer>DORMA ✦ ساخته‌شده با عشق، برای رویاهای بزرگ</footer>
       </section>
+
+      {showLogoutConfirm && (
+        <div
+          className="dorma-logout-overlay"
+          onClick={() => {
+            if (!logoutBusy) {
+              setShowLogoutConfirm(false);
+              setLogoutError("");
+            }
+          }}
+        >
+          <div className="dorma-logout-modal" dir="rtl" onClick={(e) => e.stopPropagation()}>
+            <div className="dorma-logout-icon">↗</div>
+            <span className="dorma-logout-eyebrow">DORMA ACCOUNT</span>
+            <h3>می‌خوای خارج بشی؟</h3>
+            <p>با خروج از حساب، برای ورود دوباره باید اطلاعات حسابت رو وارد کنی.</p>
+
+            {logoutError && <p className="dorma-logout-error">{logoutError}</p>}
+
+            <div className="dorma-logout-actions">
+              <button
+                type="button"
+                className="dorma-logout-cancel"
+                onClick={() => {
+                  setShowLogoutConfirm(false);
+                  setLogoutError("");
+                }}
+                disabled={logoutBusy}
+              >
+                بی‌خیال
+              </button>
+              <button
+                type="button"
+                className="dorma-logout-confirm"
+                onClick={signOut}
+                disabled={logoutBusy}
+              >
+                {logoutBusy ? "در حال خروج..." : "بله، خارج شو"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <style jsx>{`
+        .dorma-logout {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+          min-height: 38px;
+          padding: 0 15px;
+          border-radius: 13px;
+          border: 1px solid rgba(177, 143, 211, 0.28);
+          background: linear-gradient(135deg, rgba(177, 143, 211, 0.15), rgba(255, 255, 255, 0.045));
+          color: var(--text, #f5f0fc);
+          font-family: inherit;
+          font-size: 12px;
+          font-weight: 700;
+          cursor: pointer;
+          box-shadow: 0 4px 15px rgba(40, 20, 55, 0.08);
+          transition: transform 180ms ease, background 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+        }
+
+        .dorma-logout:hover {
+          transform: translateY(-2px);
+          border-color: rgba(177, 143, 211, 0.58);
+          background: linear-gradient(135deg, rgba(177, 143, 211, 0.25), rgba(255, 255, 255, 0.08));
+          box-shadow: 0 7px 20px rgba(120, 80, 150, 0.16);
+        }
+
+        .dorma-logout:active {
+          transform: scale(0.96);
+        }
+
+        .dorma-logout-arrow {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          width: 21px;
+          height: 21px;
+          border-radius: 7px;
+          background: rgba(177, 143, 211, 0.2);
+          color: #c9a8e8;
+          font-size: 15px;
+          line-height: 1;
+        }
+
+        .dorma-logout-overlay {
+          position: fixed;
+          inset: 0;
+          z-index: 9999;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          padding: 20px;
+          background: rgba(12, 8, 18, 0.62);
+          backdrop-filter: blur(9px);
+          -webkit-backdrop-filter: blur(9px);
+          animation: dormaFadeIn 180ms ease both;
+        }
+
+        .dorma-logout-modal {
+          width: min(100%, 360px);
+          padding: 28px 24px 22px;
+          border: 1px solid rgba(190, 157, 220, 0.24);
+          border-radius: 25px;
+          background: linear-gradient(145deg, #2a2034, #1b1625 75%);
+          color: #f5f0fc;
+          text-align: center;
+          box-shadow: 0 24px 80px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+          animation: dormaModalIn 220ms ease both;
+        }
+
+        .dorma-logout-icon {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          width: 54px;
+          height: 54px;
+          margin: 0 auto 17px;
+          border: 1px solid rgba(199, 165, 226, 0.25);
+          border-radius: 18px;
+          background: rgba(183, 146, 211, 0.14);
+          color: #d5b5ef;
+          font-size: 25px;
+        }
+
+        .dorma-logout-eyebrow {
+          color: #b99acb;
+          font-size: 9px;
+          font-weight: 800;
+          letter-spacing: 2px;
+        }
+
+        .dorma-logout-modal h3 {
+          margin: 10px 0 9px;
+          color: #fff;
+          font-size: 19px;
+          font-weight: 800;
+        }
+
+        .dorma-logout-modal > p {
+          margin: 0 auto;
+          max-width: 280px;
+          color: #b9adbf;
+          font-size: 12px;
+          line-height: 2;
+        }
+
+        .dorma-logout-modal .dorma-logout-error {
+          margin-top: 12px;
+          color: #ff9dba;
+          font-size: 11px;
+        }
+
+        .dorma-logout-actions {
+          display: flex;
+          gap: 10px;
+          margin-top: 24px;
+        }
+
+        .dorma-logout-actions button {
+          flex: 1;
+          min-height: 43px;
+          border-radius: 12px;
+          font-family: inherit;
+          font-size: 12px;
+          font-weight: 700;
+          cursor: pointer;
+          transition: transform 160ms ease, opacity 160ms ease;
+        }
+
+        .dorma-logout-actions button:active {
+          transform: scale(0.97);
+        }
+
+        .dorma-logout-actions button:disabled {
+          opacity: 0.6;
+          cursor: not-allowed;
+        }
+
+        .dorma-logout-cancel {
+          border: 1px solid rgba(210, 190, 225, 0.2);
+          background: rgba(255, 255, 255, 0.055);
+          color: #ded2e8;
+        }
+
+        .dorma-logout-confirm {
+          border: 1px solid rgba(202, 166, 229, 0.35);
+          background: linear-gradient(135deg, #b78bd2, #9167b5);
+          color: #fff;
+          box-shadow: 0 5px 17px rgba(157, 112, 190, 0.22);
+        }
+
+        @keyframes dormaFadeIn {
+          from { opacity: 0; }
+          to { opacity: 1; }
+        }
+
+        @keyframes dormaModalIn {
+          from { opacity: 0; transform: translateY(12px) scale(0.97); }
+          to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        @media (max-width: 480px) {
+          .dorma-logout {
+            min-height: 34px;
+            padding: 0 11px;
+            gap: 6px;
+            font-size: 11px;
+          }
+
+          .dorma-logout-arrow {
+            width: 19px;
+            height: 19px;
+          }
+
+          .dorma-logout-modal {
+            padding: 25px 19px 20px;
+          }
+        }
+      `}</style>
     </main>
   );
 }
