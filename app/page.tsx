@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -25,6 +26,24 @@ type Profile = {
   available_times: string[] | null;
 };
 
+type WeekLog = {
+  subject: string | null;
+  duration_minutes: number | null;
+  study_date: string;
+};
+
+type WeekTest = {
+  subject: string | null;
+  total_questions: number | null;
+  test_date: string;
+};
+
+type WeekTask = {
+  subject: string | null;
+  status: string | null;
+  task_date: string;
+};
+
 const subjectsByField: Record<string, string[]> = {
   تجربی: ["زیست‌شناسی", "شیمی", "فیزیک", "ریاضی", "زمین‌شناسی", "فارسی", "عربی", "دین و زندگی"],
   ریاضی: ["ریاضی", "فیزیک", "شیمی", "هندسه", "گسسته", "آمار", "فارسی", "عربی"],
@@ -40,12 +59,36 @@ const steps = [
   { title: "هدف و زمان", subtitle: "برنامه رو با سبک زندگی‌ات هماهنگ کنیم", icon: "♡" },
 ];
 
-function getToday() {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
+function formatDateLocal(date: Date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
+}
+
+function getToday() {
+  return formatDateLocal(new Date());
+}
+
+function getDateOffset(offset: number) {
+  const date = new Date();
+  date.setDate(date.getDate() + offset);
+  return formatDateLocal(date);
+}
+
+function formatMinutes(minutes: number) {
+  const safeMinutes = Math.max(0, minutes);
+  const hours = Math.floor(safeMinutes / 60);
+  const remaining = safeMinutes % 60;
+  return hours > 0
+    ? `${hours} ساعت و ${remaining} دقیقه`
+    : `${remaining} دقیقه`;
+}
+
+function getDayName(dateString: string) {
+  const [year, month, day] = dateString.split("-").map(Number);
+  const date = new Date(year, month - 1, day);
+  return new Intl.DateTimeFormat("fa-IR", { weekday: "short" }).format(date);
 }
 
 export default function Home() {
@@ -85,6 +128,12 @@ export default function Home() {
   const [newSubject, setNewSubject] = useState("");
   const [newDetail, setNewDetail] = useState("");
   const [dataError, setDataError] = useState("");
+
+  const [weekLogs, setWeekLogs] = useState<WeekLog[]>([]);
+  const [weekTests, setWeekTests] = useState<WeekTest[]>([]);
+  const [weekTasks, setWeekTasks] = useState<WeekTask[]>([]);
+  const [reportLoading, setReportLoading] = useState(false);
+  const [reportError, setReportError] = useState("");
 
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [logoutBusy, setLogoutBusy] = useState(false);
@@ -130,6 +179,9 @@ export default function Home() {
       setStudyHours(0);
       setStudyMinutes(0);
       setTests(0);
+      setWeekLogs([]);
+      setWeekTests([]);
+      setWeekTasks([]);
       return;
     }
 
@@ -175,7 +227,7 @@ export default function Home() {
     };
   }, [user]);
 
-  // دریافت برنامه و گزارش‌های ذخیره‌شده
+  // دریافت برنامه و اطلاعات امروز
   useEffect(() => {
     if (!user || !profile) return;
 
@@ -218,7 +270,6 @@ export default function Home() {
 
       let savedTasks = tasksResult.data ?? [];
 
-      // اگر هنوز برنامه‌ای وجود ندارد، درس‌های پروفایل به‌عنوان فعالیت اولیه ثبت می‌شوند.
       if (savedTasks.length === 0) {
         const initialTasks = (profile.selected_subjects ?? []).map((subject) => ({
           user_id: user.id,
@@ -273,6 +324,63 @@ export default function Home() {
     };
 
     loadStudyData();
+
+    return () => {
+      activeEffect = false;
+    };
+  }, [user, profile]);
+
+  // دریافت گزارش واقعی هفت روز اخیر
+  useEffect(() => {
+    if (!user || !profile) return;
+
+    let activeEffect = true;
+
+    const loadWeeklyReport = async () => {
+      setReportLoading(true);
+      setReportError("");
+
+      const today = getToday();
+      const startDate = getDateOffset(-6);
+
+      const [logsResult, testsResult, tasksResult] = await Promise.all([
+        supabase
+          .from("study_logs")
+          .select("subject,duration_minutes,study_date")
+          .eq("user_id", user.id)
+          .gte("study_date", startDate)
+          .lte("study_date", today),
+
+        supabase
+          .from("study_tests")
+          .select("subject,total_questions,test_date")
+          .eq("user_id", user.id)
+          .gte("test_date", startDate)
+          .lte("test_date", today),
+
+        supabase
+          .from("study_tasks")
+          .select("subject,status,task_date")
+          .eq("user_id", user.id)
+          .gte("task_date", startDate)
+          .lte("task_date", today),
+      ]);
+
+      if (!activeEffect) return;
+
+      if (logsResult.error || testsResult.error || tasksResult.error) {
+        setReportError("دریافت گزارش هفتگی با خطا مواجه شد. دوباره تلاش کن.");
+        setReportLoading(false);
+        return;
+      }
+
+      setWeekLogs((logsResult.data ?? []) as WeekLog[]);
+      setWeekTests((testsResult.data ?? []) as WeekTest[]);
+      setWeekTasks((tasksResult.data ?? []) as WeekTask[]);
+      setReportLoading(false);
+    };
+
+    loadWeeklyReport();
 
     return () => {
       activeEffect = false;
@@ -428,6 +536,9 @@ export default function Home() {
 
     setProfile(null);
     setTasks([]);
+    setWeekLogs([]);
+    setWeekTests([]);
+    setWeekTasks([]);
     setActive("dashboard");
     setEmail("");
     setPassword("");
@@ -435,7 +546,6 @@ export default function Home() {
     setLogoutBusy(false);
   };
 
-  // افزودن فعالیت و ذخیره مستقیم در دیتابیس
   const addTask = async () => {
     if (!user || !newSubject.trim()) return;
 
@@ -476,7 +586,6 @@ export default function Home() {
     setNewDetail("");
   };
 
-  // ذخیره وضعیت انجام فعالیت
   const toggleTask = async (id: string) => {
     const task = tasks.find((item) => item.id === id);
     if (!task) return;
@@ -503,9 +612,17 @@ export default function Home() {
         item.id === id ? { ...item, done: nextDone } : item
       )
     );
+
+    setWeekTasks((old) => {
+      const today = getToday();
+      return old.map((item) =>
+        item.task_date === today && item.subject === task.subject
+          ? { ...item, status: nextDone ? "completed" : "pending" }
+          : item
+      );
+    });
   };
 
-  // ثبت ۳۰ دقیقه مطالعه در دیتابیس
   const addStudyTime = async () => {
     if (!user) return;
 
@@ -527,9 +644,17 @@ export default function Home() {
     const total = studyHours * 60 + studyMinutes + 30;
     setStudyHours(Math.floor(total / 60));
     setStudyMinutes(total % 60);
+
+    setWeekLogs((old) => [
+      ...old,
+      {
+        subject: "مطالعه عمومی",
+        duration_minutes: 30,
+        study_date: getToday(),
+      },
+    ]);
   };
 
-  // ثبت ۱۰ تست در دیتابیس
   const addTests = async () => {
     if (!user) return;
 
@@ -552,12 +677,89 @@ export default function Home() {
     }
 
     setTests((old) => old + 10);
+    setWeekTests((old) => [
+      ...old,
+      {
+        subject: "عمومی",
+        total_questions: 10,
+        test_date: getToday(),
+      },
+    ]);
   };
 
   const completed = tasks.filter((task) => task.done).length;
   const progress = tasks.length
     ? Math.round((completed / tasks.length) * 100)
     : 0;
+
+  // محاسبات گزارش هفتگی
+  const weekTotalMinutes = weekLogs.reduce(
+    (sum, item) => sum + (item.duration_minutes ?? 0),
+    0
+  );
+
+  const weekTotalTests = weekTests.reduce(
+    (sum, item) => sum + (item.total_questions ?? 0),
+    0
+  );
+
+  const weekCompletedTasks = weekTasks.filter(
+    (item) => item.status === "completed"
+  ).length;
+
+  const weekPendingTasks = Math.max(0, weekTasks.length - weekCompletedTasks);
+
+  const dailyTarget =
+    (profile?.daily_study_hours ?? 0) * 60 +
+    (profile?.daily_study_minutes ?? 0);
+
+  const todayTotalMinutes = studyHours * 60 + studyMinutes;
+
+  const todayGoalProgress = dailyTarget > 0
+    ? Math.min(100, Math.round((todayTotalMinutes / dailyTarget) * 100))
+    : 0;
+
+  const lastSevenDays = Array.from({ length: 7 }, (_, index) => {
+    const date = getDateOffset(index - 6);
+    const minutes = weekLogs
+      .filter((item) => item.study_date === date)
+      .reduce((sum, item) => sum + (item.duration_minutes ?? 0), 0);
+
+    const dayTests = weekTests
+      .filter((item) => item.test_date === date)
+      .reduce((sum, item) => sum + (item.total_questions ?? 0), 0);
+
+    return {
+      date,
+      label: getDayName(date),
+      minutes,
+      tests: dayTests,
+    };
+  });
+
+  const maxDailyMinutes = Math.max(
+    60,
+    ...lastSevenDays.map((item) => item.minutes)
+  );
+
+  const subjectReport = Array.from(
+    new Set([
+      ...weekLogs.map((item) => item.subject || "بدون عنوان"),
+      ...weekTests.map((item) => item.subject || "بدون عنوان"),
+    ])
+  )
+    .map((subject) => {
+      const minutes = weekLogs
+        .filter((item) => (item.subject || "بدون عنوان") === subject)
+        .reduce((sum, item) => sum + (item.duration_minutes ?? 0), 0);
+
+      const questions = weekTests
+        .filter((item) => (item.subject || "بدون عنوان") === subject)
+        .reduce((sum, item) => sum + (item.total_questions ?? 0), 0);
+
+      return { subject, minutes, questions };
+    })
+    .sort((a, b) => b.minutes - a.minutes);
 
   const menu = [
     ["dashboard", "داشبورد"],
@@ -1099,34 +1301,200 @@ export default function Home() {
         )}
 
         {active === "progress" && (
-          <>
-            <div className="panel">
-              <span className="eyebrow">YOUR PROGRESS</span>
-              <h3>گزارش پیشرفت امروز</h3>
-              <strong className="progress-number">{progress}٪</strong>
-              <div className="progress-track">
-                <div className="progress-fill" style={{ width: `${progress}%` }} />
+          <div className="report-page">
+            <div className="welcome report-welcome">
+              <span className="eyebrow">YOUR LEARNING JOURNEY</span>
+              <h2>گزارش پیشرفت <span>تو</span></h2>
+              <p>نگاهی به عملکرد امروز و هفت روز اخیرت.</p>
+            </div>
+
+            <div className="panel report-main">
+              <div className="report-section-heading">
+                <div>
+                  <span className="eyebrow">TODAY'S PERFORMANCE</span>
+                  <h3>عملکرد امروز</h3>
+                </div>
+                <span className="report-date">{new Date().toLocaleDateString("fa-IR")}</span>
               </div>
-              <p>تعداد فعالیت‌های تکمیل‌شده: {completed} از {tasks.length}</p>
+
+              <div className="report-goal">
+                <div className="report-goal-number">{todayGoalProgress}٪</div>
+                <div className="report-goal-info">
+                  <strong>پیشرفت هدف مطالعه روزانه</strong>
+                  <span>
+                    {formatMinutes(todayTotalMinutes)}
+                    {dailyTarget > 0 ? ` از ${formatMinutes(dailyTarget)}` : " ثبت شده"}
+                  </span>
+                </div>
+              </div>
+
+              <div className="progress-track report-track">
+                <div className="progress-fill" style={{ width: `${todayGoalProgress}%` }} />
+              </div>
+
+              <div className="report-today-stats">
+                <div>
+                  <span>مطالعه امروز</span>
+                  <strong>{formatMinutes(todayTotalMinutes)}</strong>
+                </div>
+                <div>
+                  <span>تست امروز</span>
+                  <strong>{tests.toLocaleString("fa-IR")}</strong>
+                </div>
+                <div>
+                  <span>فعالیت انجام‌شده</span>
+                  <strong>{completed} از {tasks.length}</strong>
+                </div>
+              </div>
             </div>
-            <div className="stats">
+
+            <div className="report-heading">
+              <div>
+                <span className="eyebrow">LAST 7 DAYS</span>
+                <h3>خلاصه هفتگی</h3>
+              </div>
+              <span className="report-period">۷ روز اخیر</span>
+            </div>
+
+            {reportError && <p className="error-message">{reportError}</p>}
+
+            <div className="stats report-stats">
               <article>
-                <span>زمان مطالعه</span>
-                <strong>{studyHours}:{String(studyMinutes).padStart(2, "0")}</strong>
-                <small>ساعت و دقیقه</small>
+                <span>مجموع زمان مطالعه</span>
+                <strong>{formatMinutes(weekTotalMinutes)}</strong>
+                <small>در هفت روز اخیر</small>
               </article>
               <article>
-                <span>تعداد تست‌ها</span>
-                <strong>{tests}</strong>
-                <small>تست ثبت‌شده</small>
+                <span>مجموع تست‌ها</span>
+                <strong>{weekTotalTests.toLocaleString("fa-IR")}</strong>
+                <small>در هفت روز اخیر</small>
               </article>
               <article>
-                <span>فعالیت‌های تکمیل‌شده</span>
-                <strong>{completed}</strong>
-                <small>فعالیت</small>
+                <span>فعالیت‌های انجام‌شده</span>
+                <strong>{weekCompletedTasks.toLocaleString("fa-IR")}</strong>
+                <small>{weekPendingTasks.toLocaleString("fa-IR")} فعالیت باقی‌مانده</small>
               </article>
             </div>
-          </>
+
+            <div className="panel report-chart-panel">
+              <span className="eyebrow">STUDY HOURS</span>
+              <h3>نمودار ساعت مطالعه</h3>
+              <p>میزان مطالعه ثبت‌شده در هر روز</p>
+
+              {reportLoading ? (
+                <div className="report-loading">در حال دریافت گزارش هفتگی...</div>
+              ) : (
+                <div className="weekly-chart" dir="ltr">
+                  {lastSevenDays.map((day) => {
+                    const barHeight = day.minutes > 0
+                      ? Math.max(5, (day.minutes / maxDailyMinutes) * 100)
+                      : 3;
+
+                    return (
+                      <div className="chart-day" key={day.date}>
+                        <strong className="chart-value">
+                          {day.minutes > 0 ? `${(day.minutes / 60).toFixed(1)}` : "۰"}
+                        </strong>
+                        <div className="chart-bar-area">
+                          <div
+                            className={`chart-bar ${day.minutes === 0 ? "empty" : ""}`}
+                            style={{ height: `${barHeight}%` }}
+                          />
+                        </div>
+                        <span className="chart-day-label">{day.label}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              <div className="chart-legend">
+                <span><i /> ساعت مطالعه هر روز</span>
+                <small>اعداد بالای نمودار بر حسب ساعت هستند.</small>
+              </div>
+            </div>
+
+            <div className="panel report-chart-panel">
+              <span className="eyebrow">DAILY TESTS</span>
+              <h3>تعداد تست‌های روزانه</h3>
+
+              <div className="report-test-days">
+                {lastSevenDays.map((day) => (
+                  <div className="report-test-day" key={day.date}>
+                    <span>{day.label}</span>
+                    <div className="report-test-track">
+                      <div
+                        className="report-test-fill"
+                        style={{
+                          width: `${day.tests > 0
+                            ? Math.max(4, (day.tests / Math.max(10, ...lastSevenDays.map((item) => item.tests))) * 100)
+                            : 0}%`,
+                        }}
+                      />
+                    </div>
+                    <strong>{day.tests.toLocaleString("fa-IR")}</strong>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="panel report-chart-panel">
+              <span className="eyebrow">SUBJECT PERFORMANCE</span>
+              <h3>عملکرد به تفکیک درس</h3>
+              <p>زمان مطالعه و تعداد تست‌های هر درس در هفت روز اخیر</p>
+
+              {reportLoading ? (
+                <div className="report-loading">در حال آماده‌سازی آمار درس‌ها...</div>
+              ) : subjectReport.length > 0 ? (
+                <div className="subject-report-list">
+                  {subjectReport.map((item) => {
+                    const percentage = weekTotalMinutes > 0
+                      ? Math.round((item.minutes / weekTotalMinutes) * 100)
+                      : 0;
+
+                    return (
+                      <div className="subject-report-item" key={item.subject}>
+                        <div className="subject-report-top">
+                          <strong>{item.subject}</strong>
+                          <span>{formatMinutes(item.minutes)}</span>
+                        </div>
+                        <div className="subject-report-track">
+                          <div
+                            className="subject-report-fill"
+                            style={{ width: `${percentage}%` }}
+                          />
+                        </div>
+                        <div className="subject-report-bottom">
+                          <span>{percentage.toLocaleString("fa-IR")}٪ از زمان مطالعه</span>
+                          <span>{item.questions.toLocaleString("fa-IR")} تست</span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="report-empty">
+                  <span>✧</span>
+                  <strong>هنوز گزارشی ثبت نشده</strong>
+                  <p>با ثبت زمان مطالعه و تست‌ها، آمار درس‌ها اینجا نمایش داده می‌شه.</p>
+                </div>
+              )}
+            </div>
+
+            <div className="panel report-summary">
+              <span className="eyebrow">WEEKLY SUMMARY</span>
+              <h3>جمع‌بندی هفتگی تو</h3>
+              <p>
+                در هفت روز اخیر، مجموعاً <strong>{formatMinutes(weekTotalMinutes)}</strong> مطالعه ثبت کردی
+                و <strong>{weekTotalTests.toLocaleString("fa-IR")}</strong> تست انجام دادی.
+              </p>
+              <p>
+                از مجموع {weekTasks.length.toLocaleString("fa-IR")} فعالیت برنامه‌ریزی‌شده،
+                {weekCompletedTasks.toLocaleString("fa-IR")} فعالیت تکمیل شده.
+              </p>
+              {reportLoading && <small>اطلاعات در حال به‌روزرسانی است...</small>}
+            </div>
+          </div>
         )}
 
         <footer>DORMA ✦ ساخته‌شده با عشق، برای رویاهای بزرگ</footer>
@@ -1336,6 +1704,317 @@ export default function Home() {
           to { opacity: 1; transform: translateY(0) scale(1); }
         }
 
+        .report-page {
+          display: flex;
+          flex-direction: column;
+          gap: 20px;
+        }
+
+        .report-welcome {
+          margin-bottom: 0;
+        }
+
+        .report-section-heading,
+        .report-heading {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          margin-bottom: 18px;
+        }
+
+        .report-section-heading h3,
+        .report-heading h3 {
+          margin: 5px 0 0;
+        }
+
+        .report-date,
+        .report-period {
+          color: var(--muted, #94869f);
+          font-size: 11px;
+          white-space: nowrap;
+        }
+
+        .report-goal {
+          display: flex;
+          align-items: center;
+          gap: 16px;
+          margin: 20px 0;
+        }
+
+        .report-goal-number {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          width: 76px;
+          height: 76px;
+          flex-shrink: 0;
+          border-radius: 24px;
+          background: linear-gradient(135deg, rgba(167, 122, 197, .2), rgba(232, 168, 199, .22));
+          color: var(--primary-dark, #8254a5);
+          font-size: 23px;
+          font-weight: 900;
+        }
+
+        .report-goal-info {
+          display: flex;
+          flex-direction: column;
+          gap: 7px;
+        }
+
+        .report-goal-info strong {
+          font-size: 14px;
+        }
+
+        .report-goal-info span {
+          color: var(--muted, #94869f);
+          font-size: 12px;
+        }
+
+        .report-track {
+          margin-bottom: 20px;
+        }
+
+        .report-today-stats {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 10px;
+        }
+
+        .report-today-stats > div {
+          display: flex;
+          flex-direction: column;
+          gap: 7px;
+          padding: 13px;
+          border-radius: 15px;
+          background: rgba(167, 122, 197, .08);
+        }
+
+        .report-today-stats span {
+          color: var(--muted, #94869f);
+          font-size: 10px;
+        }
+
+        .report-today-stats strong {
+          font-size: 13px;
+          overflow-wrap: anywhere;
+        }
+
+        .report-heading {
+          margin: 8px 0 -4px;
+        }
+
+        .report-stats {
+          margin-top: 0;
+        }
+
+        .report-chart-panel h3 {
+          margin: 7px 0;
+        }
+
+        .report-chart-panel > p {
+          color: var(--muted, #94869f);
+          font-size: 12px;
+          margin: 0 0 18px;
+        }
+
+        .weekly-chart {
+          display: flex;
+          align-items: flex-end;
+          justify-content: space-around;
+          gap: 10px;
+          height: 190px;
+          padding: 14px 4px 0;
+          border-bottom: 1px solid var(--border, rgba(120, 90, 140, .15));
+        }
+
+        .chart-day {
+          display: flex;
+          flex: 1;
+          height: 100%;
+          min-width: 0;
+          flex-direction: column;
+          align-items: center;
+          justify-content: flex-end;
+          gap: 8px;
+        }
+
+        .chart-value {
+          color: var(--muted, #94869f);
+          font-size: 10px;
+          direction: rtl;
+        }
+
+        .chart-bar-area {
+          display: flex;
+          align-items: flex-end;
+          justify-content: center;
+          width: 100%;
+          height: 125px;
+        }
+
+        .chart-bar {
+          width: min(28px, 75%);
+          min-height: 4px;
+          border-radius: 9px 9px 3px 3px;
+          background: linear-gradient(180deg, #d7a8e9, #a77ac5);
+          box-shadow: 0 4px 12px rgba(167, 122, 197, .18);
+          transition: height .3s ease;
+        }
+
+        .chart-bar.empty {
+          background: rgba(167, 122, 197, .12);
+          box-shadow: none;
+        }
+
+        .chart-day-label {
+          color: var(--muted, #94869f);
+          font-size: 10px;
+          direction: rtl;
+        }
+
+        .chart-legend {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          flex-wrap: wrap;
+          gap: 8px;
+          margin-top: 16px;
+          color: var(--muted, #94869f);
+          font-size: 10px;
+        }
+
+        .chart-legend span {
+          display: flex;
+          align-items: center;
+          gap: 7px;
+        }
+
+        .chart-legend i {
+          display: inline-block;
+          width: 8px;
+          height: 8px;
+          border-radius: 50%;
+          background: #b78bd2;
+        }
+
+        .report-test-days {
+          display: flex;
+          flex-direction: column;
+          gap: 15px;
+          margin-top: 20px;
+        }
+
+        .report-test-day {
+          display: grid;
+          grid-template-columns: 38px minmax(0, 1fr) 35px;
+          align-items: center;
+          gap: 10px;
+          font-size: 11px;
+        }
+
+        .report-test-day > span {
+          color: var(--muted, #94869f);
+        }
+
+        .report-test-day > strong {
+          text-align: left;
+          font-size: 11px;
+        }
+
+        .report-test-track,
+        .subject-report-track {
+          height: 8px;
+          overflow: hidden;
+          border-radius: 20px;
+          background: rgba(167, 122, 197, .12);
+        }
+
+        .report-test-fill {
+          height: 100%;
+          border-radius: inherit;
+          background: linear-gradient(90deg, #e8a8c7, #a77ac5);
+          transition: width .3s ease;
+        }
+
+        .subject-report-list {
+          display: flex;
+          flex-direction: column;
+          gap: 20px;
+          margin-top: 20px;
+        }
+
+        .subject-report-item {
+          display: flex;
+          flex-direction: column;
+          gap: 9px;
+        }
+
+        .subject-report-top,
+        .subject-report-bottom {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+        }
+
+        .subject-report-top strong {
+          font-size: 12px;
+        }
+
+        .subject-report-top span,
+        .subject-report-bottom {
+          color: var(--muted, #94869f);
+          font-size: 10px;
+        }
+
+        .subject-report-fill {
+          height: 100%;
+          min-width: 0;
+          border-radius: inherit;
+          background: linear-gradient(90deg, #e8a8c7, #a77ac5);
+        }
+
+        .report-empty {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: 9px;
+          padding: 25px 10px;
+          text-align: center;
+        }
+
+        .report-empty > span {
+          color: var(--primary, #a77ac5);
+          font-size: 28px;
+        }
+
+        .report-empty strong {
+          font-size: 13px;
+        }
+
+        .report-empty p,
+        .report-summary p {
+          color: var(--muted, #94869f);
+          font-size: 12px;
+          line-height: 2;
+        }
+
+        .report-summary h3 {
+          margin: 8px 0 12px;
+        }
+
+        .report-summary strong {
+          color: var(--primary-dark, #8254a5);
+        }
+
+        .report-loading {
+          padding: 35px 10px;
+          color: var(--muted, #94869f);
+          text-align: center;
+          font-size: 12px;
+        }
+
         @media (max-width: 480px) {
           .dorma-logout {
             min-height: 34px;
@@ -1351,6 +2030,35 @@ export default function Home() {
 
           .dorma-logout-modal {
             padding: 25px 19px 20px;
+          }
+
+          .report-today-stats {
+            gap: 7px;
+          }
+
+          .report-today-stats > div {
+            padding: 10px 8px;
+          }
+
+          .report-today-stats span {
+            font-size: 9px;
+          }
+
+          .report-today-stats strong {
+            font-size: 11px;
+          }
+
+          .weekly-chart {
+            gap: 5px;
+            height: 170px;
+          }
+
+          .chart-bar-area {
+            height: 110px;
+          }
+
+          .chart-day-label {
+            font-size: 9px;
           }
         }
       `}</style>
