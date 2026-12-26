@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -6,7 +5,7 @@ import type { User } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase/client";
 
 type Task = {
-  id: number;
+  id: string;
   subject: string;
   detail: string;
   duration: string;
@@ -41,6 +40,14 @@ const steps = [
   { title: "هدف و زمان", subtitle: "برنامه رو با سبک زندگی‌ات هماهنگ کنیم", icon: "♡" },
 ];
 
+function getToday() {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
 export default function Home() {
   const [active, setActive] = useState("dashboard");
   const [theme, setTheme] = useState("light");
@@ -49,6 +56,7 @@ export default function Home() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
   const [profileLoading, setProfileLoading] = useState(false);
+  const [dataLoading, setDataLoading] = useState(false);
 
   const [authMode, setAuthMode] = useState<"login" | "signup">("signup");
   const [email, setEmail] = useState("");
@@ -76,8 +84,8 @@ export default function Home() {
   const [tests, setTests] = useState(0);
   const [newSubject, setNewSubject] = useState("");
   const [newDetail, setNewDetail] = useState("");
+  const [dataError, setDataError] = useState("");
 
-  // تأیید خروج
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [logoutBusy, setLogoutBusy] = useState(false);
   const [logoutError, setLogoutError] = useState("");
@@ -118,6 +126,10 @@ export default function Home() {
     if (!user) {
       setProfile(null);
       setProfileLoading(false);
+      setTasks([]);
+      setStudyHours(0);
+      setStudyMinutes(0);
+      setTests(0);
       return;
     }
 
@@ -148,15 +160,6 @@ export default function Home() {
         setDailyMinutes(String(saved.daily_study_minutes ?? 0));
         setDailyGoal(saved.daily_goal ?? "");
         setAvailableTimes(saved.available_times ?? []);
-        setTasks(
-          (saved.selected_subjects ?? []).map((subject, index) => ({
-            id: index + 1,
-            subject,
-            detail: "مطالعه و تمرین",
-            duration: "۶۰ دقیقه",
-            done: false,
-          }))
-        );
       } else {
         setProfile(null);
         setStep(0);
@@ -172,7 +175,110 @@ export default function Home() {
     };
   }, [user]);
 
-  // بستن پنجره خروج با کلید Escape
+  // دریافت برنامه و گزارش‌های ذخیره‌شده
+  useEffect(() => {
+    if (!user || !profile) return;
+
+    let activeEffect = true;
+
+    const loadStudyData = async () => {
+      setDataLoading(true);
+      setDataError("");
+
+      const today = getToday();
+
+      const [tasksResult, logsResult, testsResult] = await Promise.all([
+        supabase
+          .from("study_tasks")
+          .select("*")
+          .eq("user_id", user.id)
+          .eq("task_date", today)
+          .order("created_at", { ascending: true }),
+
+        supabase
+          .from("study_logs")
+          .select("duration_minutes")
+          .eq("user_id", user.id)
+          .eq("study_date", today),
+
+        supabase
+          .from("study_tests")
+          .select("total_questions")
+          .eq("user_id", user.id)
+          .eq("test_date", today),
+      ]);
+
+      if (!activeEffect) return;
+
+      if (tasksResult.error || logsResult.error || testsResult.error) {
+        setDataError("دریافت اطلاعات با خطا مواجه شد. صفحه را دوباره بارگذاری کن.");
+        setDataLoading(false);
+        return;
+      }
+
+      let savedTasks = tasksResult.data ?? [];
+
+      // اگر هنوز برنامه‌ای وجود ندارد، درس‌های پروفایل به‌عنوان فعالیت اولیه ثبت می‌شوند.
+      if (savedTasks.length === 0) {
+        const initialTasks = (profile.selected_subjects ?? []).map((subject) => ({
+          user_id: user.id,
+          title: subject,
+          subject,
+          task_type: "study",
+          description: "مطالعه و تمرین",
+          duration_minutes: 60,
+          task_date: today,
+          status: "pending",
+        }));
+
+        if (initialTasks.length > 0) {
+          const { data, error } = await supabase
+            .from("study_tasks")
+            .insert(initialTasks)
+            .select("*");
+
+          if (error) {
+            setDataError("ساخت برنامه اولیه انجام نشد: " + error.message);
+          } else {
+            savedTasks = data ?? [];
+          }
+        }
+      }
+
+      setTasks(
+        savedTasks.map((item: any) => ({
+          id: item.id,
+          subject: item.subject,
+          detail: item.description ?? "مطالعه و تمرین",
+          duration: `${item.duration_minutes ?? 60} دقیقه`,
+          done: item.status === "completed",
+        }))
+      );
+
+      const totalMinutes = (logsResult.data ?? []).reduce(
+        (sum, item) => sum + (item.duration_minutes ?? 0),
+        0
+      );
+
+      setStudyHours(Math.floor(totalMinutes / 60));
+      setStudyMinutes(totalMinutes % 60);
+
+      const totalTests = (testsResult.data ?? []).reduce(
+        (sum, item) => sum + (item.total_questions ?? 0),
+        0
+      );
+
+      setTests(totalTests);
+      setDataLoading(false);
+    };
+
+    loadStudyData();
+
+    return () => {
+      activeEffect = false;
+    };
+  }, [user, profile]);
+
   useEffect(() => {
     if (!showLogoutConfirm) return;
 
@@ -222,9 +328,7 @@ export default function Home() {
       return;
     }
 
-    if (step < 3) {
-      setStep((old) => old + 1);
-    }
+    if (step < 3) setStep((old) => old + 1);
   };
 
   const saveProfile = async () => {
@@ -261,15 +365,6 @@ export default function Home() {
       setProfileError("ذخیره اطلاعات انجام نشد: " + error.message);
     } else {
       setProfile(profileData);
-      setTasks(
-        selectedSubjects.map((subject, index) => ({
-          id: index + 1,
-          subject,
-          detail: "مطالعه و تمرین",
-          duration: "۶۰ دقیقه",
-          done: false,
-        }))
-      );
       setActive("dashboard");
     }
 
@@ -340,16 +435,39 @@ export default function Home() {
     setLogoutBusy(false);
   };
 
-  const addTask = () => {
-    if (!newSubject.trim()) return;
+  // افزودن فعالیت و ذخیره مستقیم در دیتابیس
+  const addTask = async () => {
+    if (!user || !newSubject.trim()) return;
+
+    setDataError("");
+
+    const { data, error } = await supabase
+      .from("study_tasks")
+      .insert({
+        user_id: user.id,
+        title: newSubject.trim(),
+        subject: newSubject.trim(),
+        task_type: "study",
+        description: newDetail.trim() || "مطالعه و تمرین",
+        duration_minutes: 30,
+        task_date: getToday(),
+        status: "pending",
+      })
+      .select("*")
+      .single();
+
+    if (error) {
+      setDataError("ذخیره فعالیت انجام نشد: " + error.message);
+      return;
+    }
 
     setTasks((old) => [
       ...old,
       {
-        id: Date.now(),
-        subject: newSubject.trim(),
-        detail: newDetail.trim() || "مطالعه و تمرین",
-        duration: "۳۰ دقیقه",
+        id: data.id,
+        subject: data.subject,
+        detail: data.description ?? "مطالعه و تمرین",
+        duration: `${data.duration_minutes} دقیقه`,
         done: false,
       },
     ]);
@@ -358,20 +476,82 @@ export default function Home() {
     setNewDetail("");
   };
 
-  const toggleTask = (id: number) => {
+  // ذخیره وضعیت انجام فعالیت
+  const toggleTask = async (id: string) => {
+    const task = tasks.find((item) => item.id === id);
+    if (!task) return;
+
+    const nextDone = !task.done;
+    setDataError("");
+
+    const { error } = await supabase
+      .from("study_tasks")
+      .update({
+        status: nextDone ? "completed" : "pending",
+        completed_at: nextDone ? new Date().toISOString() : null,
+      })
+      .eq("id", id)
+      .eq("user_id", user?.id);
+
+    if (error) {
+      setDataError("تغییر وضعیت فعالیت ذخیره نشد: " + error.message);
+      return;
+    }
+
     setTasks((old) =>
-      old.map((task) =>
-        task.id === id ? { ...task, done: !task.done } : task
+      old.map((item) =>
+        item.id === id ? { ...item, done: nextDone } : item
       )
     );
   };
 
-  const addStudyTime = () => {
-    setStudyMinutes((old) => {
-      const total = old + 30;
-      setStudyHours((hours) => hours + Math.floor(total / 60));
-      return total % 60;
+  // ثبت ۳۰ دقیقه مطالعه در دیتابیس
+  const addStudyTime = async () => {
+    if (!user) return;
+
+    setDataError("");
+
+    const { error } = await supabase.from("study_logs").insert({
+      user_id: user.id,
+      subject: "مطالعه عمومی",
+      duration_minutes: 30,
+      study_date: getToday(),
+      description: "ثبت سریع ۳۰ دقیقه مطالعه",
     });
+
+    if (error) {
+      setDataError("ثبت ساعت مطالعه انجام نشد: " + error.message);
+      return;
+    }
+
+    const total = studyHours * 60 + studyMinutes + 30;
+    setStudyHours(Math.floor(total / 60));
+    setStudyMinutes(total % 60);
+  };
+
+  // ثبت ۱۰ تست در دیتابیس
+  const addTests = async () => {
+    if (!user) return;
+
+    setDataError("");
+
+    const { error } = await supabase.from("study_tests").insert({
+      user_id: user.id,
+      subject: "عمومی",
+      test_title: "ثبت سریع ۱۰ تست",
+      total_questions: 10,
+      correct_answers: 0,
+      wrong_answers: 0,
+      unanswered: 10,
+      test_date: getToday(),
+    });
+
+    if (error) {
+      setDataError("ثبت تست انجام نشد: " + error.message);
+      return;
+    }
+
+    setTests((old) => old + 10);
   };
 
   const completed = tasks.filter((task) => task.done).length;
@@ -722,8 +902,7 @@ export default function Home() {
 
                 {step < 3 ? (
                   <button type="button" className="wizard-next" onClick={nextStep}>
-                    ادامه
-                    <span>←</span>
+                    ادامه <span>←</span>
                   </button>
                 ) : (
                   <button
@@ -816,6 +995,9 @@ export default function Home() {
           </div>
         </header>
 
+        {dataError && <p className="error-message">{dataError}</p>}
+        {dataLoading && <p className="wizard-hint">در حال دریافت برنامه و گزارش‌ها...</p>}
+
         {active === "dashboard" && (
           <>
             <div className="welcome">
@@ -864,6 +1046,7 @@ export default function Home() {
                     <span className="task-duration">{task.duration}</span>
                   </div>
                 ))}
+                {tasks.length === 0 && <p>هنوز فعالیتی برای امروز ثبت نشده.</p>}
               </div>
             </div>
 
@@ -872,7 +1055,7 @@ export default function Home() {
               <h3>ثبت عملکرد امروز</h3>
               <div className="quick-actions">
                 <button onClick={addStudyTime}>+ ثبت ۳۰ دقیقه مطالعه</button>
-                <button onClick={() => setTests((old) => old + 10)}>+ ثبت ۱۰ تست</button>
+                <button onClick={addTests}>+ ثبت ۱۰ تست</button>
               </div>
             </div>
           </>
