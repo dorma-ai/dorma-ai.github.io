@@ -1986,3 +1986,41 @@ footer {
     font-size: 11px;
   }
 }
+/* DORMA — MOBILE PROFILE ACTIONS */
+
+@media (max-width: 650px) {
+  header {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+
+  .header-actions {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: nowrap;
+  }
+
+  .header-actions > * {
+    flex-shrink: 0;
+  }
+
+  .theme-toggle {
+    width: 88px;
+    height: 42px;
+  }
+
+  .avatar {
+    width: 39px;
+    height: 39px;
+  }
+
+  .header-actions button {
+    min-height: 40px;
+  }
+}
